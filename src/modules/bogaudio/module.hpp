@@ -3,6 +3,7 @@
 
 namespace bogaudio {
     struct BGModule : rack::engine::Module {
+        static constexpr int maxChannels = PORT_MAX_CHANNELS;
         int _channels = 1;
         bool _initialized = false;
 
@@ -16,21 +17,23 @@ namespace bogaudio {
         virtual void sampleRateChange() {}
         virtual bool active() { return true; }
         virtual int channels() { return 1; }
-        virtual void channelsChanged(int before, int after) {}
-        virtual void addChannel(int c) {}
-        virtual void removeChannel(int c) {}
+        virtual void channelsChanged(int, int) {}
+        virtual void addChannel(int) {}
+        virtual void removeChannel(int) {}
         virtual void modulate() {}
-        virtual void modulateChannel(int c) {}
-        virtual void processAll(const ProcessArgs& args) {}
-        virtual void processChannel(const ProcessArgs& args, int c) {}
-        virtual void postProcess(const ProcessArgs& args) {}
-        virtual void postProcessAlways(const ProcessArgs& args) {}
+        virtual void modulateChannel(int) {}
+        virtual void processAlways(const ProcessArgs&) {}
+        virtual void processAll(const ProcessArgs&) {}
+        virtual void processChannel(const ProcessArgs&, int) {}
+        virtual void postProcess(const ProcessArgs&) {}
+        virtual void postProcessAlways(const ProcessArgs&) {}
 
         void process(const ProcessArgs& args) override {
             if (!_initialized) {
                 _initialized = true;
                 sampleRateChange();
             }
+            processAlways(args);
             int ch = channels();
             if (ch != _channels) {
                 int before = _channels;

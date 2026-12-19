@@ -7,11 +7,29 @@
 #define PORT_MAX_CHANNELS 16
 
 namespace rack {
+    namespace math {
+        inline float clamp(float x, float a, float b) {
+            return std::max(a, std::min(x, b));
+        }
+    }
+    using namespace math;
+
     namespace engine {
         struct Param {
             float value = 0.0f;
             float getValue() const { return value; }
             void setValue(float v) { value = v; }
+        };
+
+        struct ParamQuantity {
+            std::string name;
+            std::string unit;
+            float minValue = 0.0f;
+            float maxValue = 1.0f;
+            float defaultValue = 0.0f;
+            float displayBase = 0.0f;
+            float displayMultiplier = 1.0f;
+            float displayOffset = 0.0f;
         };
 
         struct Input {
@@ -51,19 +69,46 @@ namespace rack {
             };
 
             std::vector<Param> params;
+            std::vector<ParamQuantity*> paramQuantities;
             std::vector<Input> inputs;
             std::vector<Output> outputs;
             std::vector<Light> lights;
 
             void config(int numParams, int numInputs, int numOutputs, int numLights = 0) {
                 params.resize(numParams);
+                paramQuantities.resize(numParams, nullptr);
                 inputs.resize(numInputs);
                 outputs.resize(numOutputs);
                 lights.resize(numLights);
+                for (int i = 0; i < numParams; ++i) {
+                    paramQuantities[i] = new ParamQuantity();
+                }
             }
 
-            void configParam(int, float, float defaultValue, float, std::string = "", std::string = "", float = 0.f, float = 1.f, float = 0.f) {
+            template <typename TParamQuantity = ParamQuantity>
+            TParamQuantity* configParam(int paramId, float minValue, float maxValue, float defaultValue, std::string name = "", std::string unit = "", float displayBase = 0.f, float displayMultiplier = 1.f, float displayOffset = 0.f) {
+                if (paramId >= 0 && paramId < (int)params.size()) {
+                    params[paramId].setValue(defaultValue);
+                    delete paramQuantities[paramId];
+                    auto* pq = new TParamQuantity();
+                    pq->minValue = minValue;
+                    pq->maxValue = maxValue;
+                    pq->defaultValue = defaultValue;
+                    pq->name = name;
+                    pq->unit = unit;
+                    pq->displayBase = displayBase;
+                    pq->displayMultiplier = displayMultiplier;
+                    pq->displayOffset = displayOffset;
+                    paramQuantities[paramId] = pq;
+                    return pq;
+                }
+                return nullptr;
             }
+
+            void configSwitch(int paramId, float minValue, float maxValue, float defaultValue, std::string name = "", std::vector<std::string> labels = {}) {
+                configParam(paramId, minValue, maxValue, defaultValue, name);
+            }
+
             void configInput(int, std::string = "") {}
             void configOutput(int, std::string = "") {}
             void configLight(int, std::string = "") {}
@@ -71,7 +116,9 @@ namespace rack {
             virtual void process(const ProcessArgs&) {}
             virtual void onSampleRateChange() {}
             virtual void onReset() {}
-            virtual ~Module() = default;
+            virtual ~Module() {
+                for (auto* pq : paramQuantities) delete pq;
+            }
         };
     }
 }
