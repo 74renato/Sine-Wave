@@ -35,7 +35,6 @@ target_sources(SineWave PRIVATE
     src/modules/bogaudio/bogaudio.cpp
     src/modules/bogaudio/dsp/math.cpp
     src/modules/bogaudio/dsp/oscillator.cpp
-    src/modules/bogaudio/dsp/pitch.cpp
     src/modules/bogaudio/dsp/signal.cpp
     src/modules/bogaudio/dsp/table.cpp
 )
