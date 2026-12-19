@@ -30,6 +30,7 @@ namespace rack {
             float displayBase = 0.0f;
             float displayMultiplier = 1.0f;
             float displayOffset = 0.0f;
+            bool snapEnabled = false;
         };
 
         struct Input {
