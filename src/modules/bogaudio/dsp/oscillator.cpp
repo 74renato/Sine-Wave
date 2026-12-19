@@ -1,6 +1,5 @@
 
 #include "oscillator.hpp"
-#include "noise.hpp"
 
 using namespace bogaudio::dsp;
 
