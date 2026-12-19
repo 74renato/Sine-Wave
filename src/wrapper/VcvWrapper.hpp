@@ -1,10 +1,11 @@
-#include <string>
 #pragma once
+#include <string>
 #include <vector>
 #include <cmath>
 #include <algorithm>
 
-// Definizioni minime compatibili con VCV Rack SDK e Bogaudio
+#define PORT_MAX_CHANNELS 16
+
 namespace rack {
     namespace engine {
         struct Param {
@@ -14,18 +15,26 @@ namespace rack {
         };
 
         struct Input {
-            float voltage = 0.0f;
-            bool connected = false;
-            float getVoltage(int channel = 0) const { return voltage; }
-            bool isConnected() const { return connected; }
-            void setVoltage(float v, bool isConn = true) { voltage = v; connected = isConn; }
+            float voltages[PORT_MAX_CHANNELS] = {0.0f};
+            int channels = 0;
+            float getVoltage(int channel = 0) const { return voltages[channel]; }
+            float getPolyVoltage(int channel = 0) const { return channels > 1 ? voltages[channel] : voltages[0]; }
+            float getNormalVoltage(float normalVoltage, int channel = 0) const { return isConnected() ? getVoltage(channel) : normalVoltage; }
+            float getNormalPolyVoltage(float normalVoltage, int channel = 0) const { return isConnected() ? getPolyVoltage(channel) : normalVoltage; }
+            int getChannels() const { return channels; }
+            bool isConnected() const { return channels > 0; }
+            void setVoltage(float v, int channel = 0) { voltages[channel] = v; if (channels == 0) channels = 1; }
+            void setChannels(int c) { channels = c; }
         };
 
         struct Output {
-            float voltage = 0.0f;
+            float voltages[PORT_MAX_CHANNELS] = {0.0f};
+            int channels = 1;
             bool connected = true;
-            void setVoltage(float v, int channel = 0) { voltage = v; }
-            float getVoltage(int channel = 0) const { return voltage; }
+            void setVoltage(float v, int channel = 0) { voltages[channel] = v; }
+            float getVoltage(int channel = 0) const { return voltages[channel]; }
+            void setChannels(int c) { channels = c; }
+            int getChannels() const { return channels; }
             bool isConnected() const { return connected; }
         };
 
@@ -53,17 +62,13 @@ namespace rack {
                 lights.resize(numLights);
             }
 
-            void configParam(int paramId, float minValue, float maxValue, float defaultValue, std::string name = "", std::string unit = "", float displayBase = 0.f, float displayMultiplier = 1.f, float displayOffset = 0.f) {
-                if (paramId >= 0 && paramId < (int)params.size()) {
-                    params[paramId].setValue(defaultValue);
-                }
+            void configParam(int, float, float defaultValue, float, std::string = "", std::string = "", float = 0.f, float = 1.f, float = 0.f) {
             }
+            void configInput(int, std::string = "") {}
+            void configOutput(int, std::string = "") {}
+            void configLight(int, std::string = "") {}
 
-            void configInput(int inputId, std::string name = "") {}
-            void configOutput(int outputId, std::string name = "") {}
-            void configLight(int lightId, std::string name = "") {}
-
-            virtual void process(const ProcessArgs& args) {}
+            virtual void process(const ProcessArgs&) {}
             virtual void onSampleRateChange() {}
             virtual void onReset() {}
             virtual ~Module() = default;
@@ -73,7 +78,6 @@ namespace rack {
 
 using namespace rack::engine;
 
-// Gestore globale del Sample Rate per i moduli VCV
 struct VcvEngineContext {
     static float currentSampleRate;
     static void setSampleRate(float sr) { currentSampleRate = sr; }

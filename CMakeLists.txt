@@ -32,8 +32,6 @@ target_sources(SineWave PRIVATE
     src/PluginEditor.cpp
     src/wrapper/VcvWrapper.cpp
     src/modules/bogaudio/Additator.cpp
-    src/modules/bogaudio/bogaudio.cpp
-    src/modules/bogaudio/module.cpp
     src/modules/bogaudio/dsp/math.cpp
     src/modules/bogaudio/dsp/oscillator.cpp
     src/modules/bogaudio/dsp/signal.cpp
