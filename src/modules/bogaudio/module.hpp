@@ -17,7 +17,7 @@ namespace bogaudio {
         virtual void sampleRateChange() {}
         virtual bool active() { return true; }
         virtual int channels() { return 1; }
-        virtual void channelsChanged(int before, int after) override {
+        virtual void channelsChanged(int before, int after) {
             if (after > before) {
                 for (int c = before; c < after; ++c) {
                     addChannel(c);
