@@ -33,6 +33,7 @@ target_sources(SineWave PRIVATE
     src/wrapper/VcvWrapper.cpp
     src/modules/bogaudio/Additator.cpp
     src/modules/bogaudio/bogaudio.cpp
+    src/modules/bogaudio/module.cpp
     src/modules/bogaudio/dsp/math.cpp
     src/modules/bogaudio/dsp/oscillator.cpp
     src/modules/bogaudio/dsp/signal.cpp
@@ -55,6 +56,7 @@ target_link_libraries(SineWave PRIVATE
 )
 
 target_compile_definitions(SineWave PUBLIC
+    _USE_MATH_DEFINES
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
     JUCE_VST3_CAN_REPLACE_VST2=0
