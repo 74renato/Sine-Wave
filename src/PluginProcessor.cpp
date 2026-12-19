@@ -4,6 +4,8 @@
 SineWaveAudioProcessor::SineWaveAudioProcessor()
     : AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),
       apvts(*this, nullptr, "Parameters", createParameterLayout()) {
+    // Inizializza il canale 0 del motore VCV per evitare crash da puntatore nullo (_engines[0])
+    additator.addChannel(0);
 }
 
 SineWaveAudioProcessor::~SineWaveAudioProcessor() {}
