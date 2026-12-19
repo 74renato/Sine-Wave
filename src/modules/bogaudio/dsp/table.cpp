@@ -5,6 +5,20 @@
 
 using namespace bogaudio::dsp;
 
+namespace {
+
+void applyHammingWindow(float* table, int length) {
+	const float alpha = 0.54f;
+	const float invAlpha = 1.0f - alpha;
+	const float twoPIEtc = (float)(2.0 * M_PI / (float)length);
+	for (int i = 0; i < length; ++i) {
+		const float window = (float)(invAlpha * cos(twoPIEtc * (float)i + M_PI) + alpha);
+		table[i] *= window;
+	}
+}
+
+}
+
 void Table::generate() {
 	if (!_table) {
 		_table = new float[_length] {};
@@ -14,7 +28,7 @@ void Table::generate() {
 
 
 void SineTable::_generate() {
-	const float twoPI = 2.0f * M_PI;
+	const float twoPI = (float)(2.0 * M_PI);
 	for (int i = 0, j = _length / 4; i <= j; ++i) {
 		_table[i] = sinf(twoPI * (i / (float)_length));
 	}
@@ -29,7 +43,7 @@ void SineTable::_generate() {
 
 void BlepTable::_generate() {
 	// some amount of a sinc function.
-	const float scaledPi = M_PI * 10.0f;
+	const float scaledPi = (float)(M_PI * 10.0);
 	_table[_length / 2] = 0.0f;
 	for (int i = 1, j = _length / 2; i < j; ++i) {
 		float radians = scaledPi * (i / (float)j);
@@ -55,6 +69,5 @@ void BlepTable::_generate() {
 	}
 
 	// smooth it out even more.
-	HammingWindow hw(_length);
-	hw.apply(_table, _table);
+	applyHammingWindow(_table, _length);
 }

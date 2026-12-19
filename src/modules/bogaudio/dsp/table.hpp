@@ -46,13 +46,14 @@ private:
 
 	StaticTable() {
 	}
+
+public:
 	~StaticTable() {
 		if (_table) {
 			delete _table;
 		}
 	}
 
-public:
 	StaticTable(const StaticTable&) = delete;
 	void operator=(const StaticTable&) = delete;
 
