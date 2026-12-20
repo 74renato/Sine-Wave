@@ -30,17 +30,17 @@ juce_add_plugin(SineWave
 juce_generate_juce_header(SineWave)
 
 target_sources(SineWave PRIVATE
-    src/modules/bogaudio/dsp/analyzer.cpp
+    src/modules/bogaudio/Additator.cpp
     src/modules/bogaudio/dsp/envelope.cpp
+    src/modules/bogaudio/dsp/math.cpp
     src/modules/bogaudio/dsp/noise.cpp
+    src/modules/bogaudio/dsp/oscillator.cpp
+    src/modules/bogaudio/dsp/signal.cpp
+    src/modules/bogaudio/dsp/table.cpp
     src/PluginProcessor.cpp
     src/PluginEditor.cpp
     src/wrapper/VcvWrapper.cpp
     src/modules/bogaudio/Additator.cpp
-    src/modules/bogaudio/dsp/math.cpp
-    src/modules/bogaudio/dsp/oscillator.cpp
-    src/modules/bogaudio/dsp/signal.cpp
-    src/modules/bogaudio/dsp/table.cpp
 )
 
 target_include_directories(SineWave PRIVATE
