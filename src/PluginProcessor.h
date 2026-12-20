@@ -1,7 +1,6 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "Additator.hpp"
-#include "FmOpBridge.h"
 
 class SineWaveAudioProcessor : public juce::AudioProcessor {
 public:
@@ -37,7 +36,6 @@ private:
     
     // Istanza del modulo VCV Bogaudio Additator
     bogaudio::Additator additator;
-    FmOpBridge fmop;
     float currentPitchVoltage = 0.0f;
     bool gateOpen = false;
     int64_t sampleFrame = 0;
