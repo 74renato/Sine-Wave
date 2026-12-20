@@ -139,5 +139,12 @@ target_compile_definitions(SineWave PUBLIC
     JUCE_USE_CURL=0
     JUCE_VST3_CAN_REPLACE_VST2=0
     SURGE_COMPILE_BLOCK_SIZE=32
-    LINUX=1
+)
+
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_compile_definitions(SineWave PUBLIC LINUX=1)
+endif()
+
+target_compile_options(SineWave PRIVATE
+    $<$<CXX_COMPILER_ID:MSVC>:/Zc:__cplusplus>
 )
