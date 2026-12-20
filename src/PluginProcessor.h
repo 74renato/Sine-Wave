@@ -1,8 +1,11 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
+#include <cstdint>
 #include "Additator.hpp"
 #include "FmOpBridge.h"
+#include "MixerBridge.h"
 #include "SineBridge.h"
+#include "VcfBridge.h"
 
 class SineWaveAudioProcessor : public juce::AudioProcessor {
 public:
@@ -40,6 +43,8 @@ private:
     bogaudio::Additator additator;
     FmOpBridge fmop;
     SineBridge sine;
+    MixerBridge mixer;
+    VcfBridge vcf;
     float currentPitchVoltage = 0.0f;
     bool gateOpen = false;
     int64_t sampleFrame = 0;

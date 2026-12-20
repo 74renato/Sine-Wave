@@ -12,6 +12,7 @@ public:
     {
         ZeroToTen,      // 0, 2, 4, 6, 8, 10
         BipolarFour,    // -4, -2, 0, +2, +4
+        BipolarOne,     // -1.0 to +1.0
         ZeroToOne       // 0.0 to 1.0
     };
 
@@ -187,6 +188,12 @@ public:
         if (scaleType == ScaleType::BipolarFour)
         {
             const juce::String labels[] = { "-4", "", "-2", "", "0", "", "+2", "", "+4" };
+            for (int i = 0; i <= 8; ++i)
+                drawStep(i / 8.0f, labels[i], (i % 2 != 0));
+        }
+        else if (scaleType == ScaleType::BipolarOne)
+        {
+            const juce::String labels[] = { "-1", "", "-0.5", "", "0", "", "+0.5", "", "+1" };
             for (int i = 0; i <= 8; ++i)
                 drawStep(i / 8.0f, labels[i], (i % 2 != 0));
         }

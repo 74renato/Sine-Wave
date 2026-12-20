@@ -3,10 +3,13 @@
 #include <vector>
 #include <cmath>
 #include <algorithm>
+#include <cstdint>
+#include <jansson.h>
+#include <xmmintrin.h>
 
 #define PORT_MAX_CHANNELS 16
 
-typedef struct json_t json_t;
+namespace rack { struct simd_float_4; }
 
 namespace rack {
     namespace math {
@@ -38,15 +41,19 @@ namespace rack {
             float displayMultiplier = 1.0f;
             float displayOffset = 0.0f;
             bool snapEnabled = false;
+            bool randomizeEnabled = true;
 
             float getValue() const { return param ? param->getValue() : defaultValue; }
             void setValue(float v) { if (param) param->setValue(v); }
             virtual ~ParamQuantity() = default;
-            virtual float getDisplayValue() { return defaultValue; }
-            virtual void setDisplayValue(float v) { defaultValue = v; }
-            virtual bool isLinear() { return false; }
+            virtual float getDisplayValue() { return getValue() * displayMultiplier + displayOffset; }
+            virtual void setDisplayValue(float v) {
+                if (param && displayMultiplier != 0.0f)
+                    setValue((v - displayOffset) / displayMultiplier);
+            }
+            virtual bool isLinear() { return true; }
             virtual std::string getDisplayValueString() { return name; }
-            virtual void setDisplayValueString(const std::string&) {}
+            virtual void setDisplayValueString(std::string) {}
             virtual std::string getLabel() { return name; }
             virtual void setLabel(const std::string& l) { name = l; }
         };
@@ -60,6 +67,8 @@ namespace rack {
             float getNormalPolyVoltage(float normalVoltage, int channel = 0) const { return isConnected() ? getPolyVoltage(channel) : normalVoltage; }
             int getChannels() const { return channels; }
             bool isConnected() const { return channels > 0; }
+            float* getVoltages(int channel = 0) { return voltages + channel; }
+            const float* getVoltages(int channel = 0) const { return voltages + channel; }
             void setVoltage(float v, int channel = 0) { voltages[channel] = v; if (channels == 0) channels = 1; }
             void setChannels(int c) { channels = c; }
         };
@@ -73,6 +82,9 @@ namespace rack {
             void setChannels(int c) { channels = c; }
             int getChannels() const { return channels; }
             bool isConnected() const { return connected; }
+            float* getVoltages(int channel = 0) { return voltages + channel; }
+            const float* getVoltages(int channel = 0) const { return voltages + channel; }
+            void setVoltageSimd(const simd_float_4&, int = 0);
         };
 
         struct Light {
@@ -143,12 +155,71 @@ namespace rack {
             virtual void onReset() {}
             virtual json_t* saveToJson(json_t* root) { return root; }
             virtual void loadFromJson(json_t*) {}
+            virtual json_t* dataToJson() { return saveToJson(json_object()); }
+            virtual void dataFromJson(json_t* root) { loadFromJson(root); }
             virtual void onAdd() {}
             virtual void onRemove() {}
+            virtual void onBypass() {}
             virtual ~Module() {
                 for (auto* pq : paramQuantities) delete pq;
             }
         };
+    }
+
+    struct simd_float_4 {
+        float values[4]{};
+        simd_float_4() = default;
+        simd_float_4(float value) {
+            for (float& element : values)
+                element = value;
+        }
+        explicit simd_float_4(const float* source) { std::copy_n(source, 4, values); }
+        static simd_float_4 load(const float* source) { return simd_float_4(source); }
+        void store(float* destination) const { std::copy_n(values, 4, destination); }
+        float& operator[](int index) { return values[index]; }
+        float operator[](int index) const { return values[index]; }
+        simd_float_4& operator+=(const simd_float_4& other) {
+            for (int i = 0; i < 4; ++i) values[i] += other.values[i];
+            return *this;
+        }
+        simd_float_4& operator*=(const simd_float_4& other) {
+            for (int i = 0; i < 4; ++i) values[i] *= other.values[i];
+            return *this;
+        }
+        simd_float_4& operator*=(__m128 other) {
+            _mm_storeu_ps(values, _mm_mul_ps(_mm_loadu_ps(values), other));
+            return *this;
+        }
+    };
+
+    inline simd_float_4 operator+(simd_float_4 lhs, const simd_float_4& rhs) { return lhs += rhs; }
+    inline simd_float_4 operator*(simd_float_4 lhs, const simd_float_4& rhs) { return lhs *= rhs; }
+    inline simd_float_4 operator*(simd_float_4 lhs, __m128 rhs) { return lhs *= rhs; }
+    inline simd_float_4 operator*(__m128 lhs, simd_float_4 rhs) {
+        _mm_storeu_ps(rhs.values, _mm_mul_ps(lhs, _mm_loadu_ps(rhs.values)));
+        return rhs;
+    }
+    inline simd_float_4 operator*(simd_float_4 lhs, float rhs) {
+        return lhs *= simd_float_4(rhs);
+    }
+    inline simd_float_4 operator*(float lhs, simd_float_4 rhs) {
+        return rhs *= simd_float_4(lhs);
+    }
+
+    namespace simd {
+        using float_4 = simd_float_4;
+    }
+
+    using Module = engine::Module;
+    using ParamQuantity = engine::ParamQuantity;
+    using SwitchQuantity = engine::ParamQuantity;
+    struct Plugin {};
+
+    namespace engine {
+        inline void Output::setVoltageSimd(const simd_float_4& voltage, int firstChannel) {
+            for (int i = 0; i < 4 && firstChannel + i < PORT_MAX_CHANNELS; ++i)
+                setVoltage(voltage[i], firstChannel + i);
+        }
     }
 }
 
@@ -159,3 +230,13 @@ struct VcvEngineContext {
     static void setSampleRate(float sr) { currentSampleRate = sr; }
     static float getSampleRate() { return currentSampleRate; }
 };
+
+struct AppContext {
+    struct Engine {
+        float getSampleRate() const { return VcvEngineContext::getSampleRate(); }
+    };
+    Engine engineInstance;
+    Engine* engine = &engineInstance;
+};
+
+inline AppContext* APP = new AppContext();

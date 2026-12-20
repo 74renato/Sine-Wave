@@ -1,65 +1,42 @@
 #pragma once
+
 #include "rack.hpp"
+#include <string>
 
 namespace bogaudio {
-    struct BGModule : rack::engine::Module {
-        static constexpr int maxChannels = PORT_MAX_CHANNELS;
-        int _channels = 1;
-        bool _initialized = false;
 
-        BGModule() {}
-        virtual ~BGModule() {}
+struct BGModule : Module {
+    int _modulationSteps = 100;
+    int _steps = -1;
+    bool _initialized = false;
+    static constexpr int maxChannels = PORT_MAX_CHANNELS;
+    int _channels = 0;
+    float _inverseChannels = 0.0f;
 
-        void onReset() override { reset(); }
-        void onSampleRateChange() override { sampleRateChange(); }
+    void onRemove() override;
+    void onReset() override;
+    void onSampleRateChange() override;
+    json_t* dataToJson() override;
+    void dataFromJson(json_t* root) override;
+    void process(const ProcessArgs& args) override;
 
-        virtual void reset() {}
-        virtual void sampleRateChange() {}
-        virtual bool active() { return true; }
-        virtual int channels() { return 1; }
-        virtual void channelsChanged(int before, int after) {
-            if (after > before) {
-                for (int c = before; c < after; ++c) {
-                    addChannel(c);
-                }
-            } else if (after < before) {
-                for (int c = before - 1; c >= after; --c) {
-                    removeChannel(c);
-                }
-            }
-        }
-        virtual void addChannel(int) {}
-        virtual void removeChannel(int) {}
-        virtual void modulate() {}
-        virtual void modulateChannel(int) {}
-        virtual void processAlways(const ProcessArgs&) {}
-        virtual void processAll(const ProcessArgs&) {}
-        virtual void processChannel(const ProcessArgs&, int) {}
-        virtual void postProcess(const ProcessArgs&) {}
-        virtual void postProcessAlways(const ProcessArgs&) {}
+    virtual void reset() {}
+    virtual void sampleRateChange() {}
+    virtual json_t* saveToJson(json_t* root) { return root; }
+    virtual void loadFromJson(json_t*) {}
+    virtual bool active() { return true; }
+    virtual int channels() { return 1; }
+    virtual void channelsChanged(int, int) {}
+    virtual void addChannel(int) {}
+    virtual void removeChannel(int) {}
+    virtual void modulateAlways() {}
+    virtual void processAlways(const ProcessArgs&) {}
+    virtual void modulate() {}
+    virtual void modulateChannel(int) {}
+    virtual void processAll(const ProcessArgs&) {}
+    virtual void processChannel(const ProcessArgs&, int) {}
+    virtual void postProcess(const ProcessArgs&) {}
+    virtual void postProcessAlways(const ProcessArgs&) {}
+};
 
-        void process(const ProcessArgs& args) override {
-            if (!_initialized) {
-                _initialized = true;
-                sampleRateChange();
-            }
-            processAlways(args);
-            int ch = channels();
-            if (ch != _channels) {
-                int before = _channels;
-                _channels = ch;
-                channelsChanged(before, ch);
-            }
-            modulate();
-            for (int c = 0; c < _channels; ++c) {
-                modulateChannel(c);
-            }
-            processAll(args);
-            for (int c = 0; c < _channels; ++c) {
-                processChannel(args, c);
-            }
-            postProcess(args);
-            postProcessAlways(args);
-        }
-    };
-}
+} // namespace bogaudio

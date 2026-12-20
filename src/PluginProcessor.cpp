@@ -1,15 +1,19 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include <array>
 
 SineWaveAudioProcessor::SineWaveAudioProcessor()
     : AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),
-      apvts(*this, nullptr, "Parameters", createParameterLayout()) {
-    // Inizializza il canale 0 del motore VCV per evitare crash da puntatore nullo (_engines[0])
-    additator.addChannel(0);
-    sine.init();
-}
+      apvts(*this, nullptr, "Parameters", createParameterLayout()) {}
 
-SineWaveAudioProcessor::~SineWaveAudioProcessor() {}
+SineWaveAudioProcessor::~SineWaveAudioProcessor()
+{
+    additator.onRemove();
+    fmop.mod.onRemove();
+    sine.mod.onRemove();
+    mixer.module.onRemove();
+    vcf.module.onRemove();
+}
 
 juce::AudioProcessorValueTreeState::ParameterLayout SineWaveAudioProcessor::createParameterLayout() {
     std::vector<std::unique_ptr<juce::RangedAudioParameter>> params;
@@ -27,22 +31,20 @@ juce::AudioProcessorValueTreeState::ParameterLayout SineWaveAudioProcessor::crea
     params.push_back(std::make_unique<juce::AudioParameterFloat>("BALANCE", "Odd/Even Balance", -1.0f, 1.0f, 0.0f));
     params.push_back(std::make_unique<juce::AudioParameterFloat>("FILTER", "Filter", 0.1f, 1.9f, 1.0f));
     params.push_back(std::make_unique<juce::AudioParameterBool>("PHASE", "Phase Cosine", false));
-    params.push_back(std::make_unique<juce::AudioParameterFloat>("GAIN", "Master Gain", 0.0f, 1.0f, 0.7f));
-
     FmOpBridge::addParams(params);
     SineBridge::addParams(params);
-    params.push_back(std::make_unique<juce::AudioParameterFloat>("MIX_ADD_GAIN", "Mixer channel 1 Additator", 0.0f, 1.0f, 1.0f));
-    params.push_back(std::make_unique<juce::AudioParameterFloat>("MIX_FMOP_GAIN", "Mixer channel 2 FM-OP", 0.0f, 1.0f, 1.0f));
-    params.push_back(std::make_unique<juce::AudioParameterFloat>("MIX_SINE_GAIN", "Mixer channel 3 Sine", 0.0f, 1.0f, 1.0f));
+    MixerBridge::addParams(params);
+    VcfBridge::addParams(params);
     return { params.begin(), params.end() };
 }
 
-void SineWaveAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock) {
+void SineWaveAudioProcessor::prepareToPlay(double sampleRate, int) {
     VcvEngineContext::setSampleRate((float)sampleRate);
     additator.onSampleRateChange();
-    fmop.init();
     fmop.mod.onSampleRateChange();
     sine.mod.onSampleRateChange();
+    mixer.module.onSampleRateChange();
+    vcf.prepare();
 }
 
 void SineWaveAudioProcessor::releaseResources() {}
@@ -74,10 +76,8 @@ void SineWaveAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce
     float balance    = *apvts.getRawParameterValue("BALANCE");
     float filter     = *apvts.getRawParameterValue("FILTER");
     bool  cosine     = *apvts.getRawParameterValue("PHASE") >= 0.5f;
-    float additatorGain = *apvts.getRawParameterValue("MIX_ADD_GAIN");
-    float fmopGain = *apvts.getRawParameterValue("MIX_FMOP_GAIN");
-    float sineGain = *apvts.getRawParameterValue("MIX_SINE_GAIN");
-    float masterGain = *apvts.getRawParameterValue("GAIN");
+    mixer.syncParameters(apvts);
+    vcf.sync(apvts);
 
     additator.params[bogaudio::Additator::FREQUENCY_PARAM].setValue(freqOffset);
     additator.params[bogaudio::Additator::PARTIALS_PARAM].setValue(partials);
@@ -93,7 +93,7 @@ void SineWaveAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce
 
     // Invia il voltaggio 1V/Oct all'ingresso PITCH di Additator
     additator.inputs[bogaudio::Additator::PITCH_INPUT].setVoltage(currentPitchVoltage);
-    fmop.sync(apvts, currentPitchVoltage);
+    fmop.sync(apvts, currentPitchVoltage, gateOpen);
     sine.sync(apvts, currentPitchVoltage, gateOpen);
 
     Module::ProcessArgs args;
@@ -110,13 +110,20 @@ void SineWaveAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce
 
         // VCV Rack usa +/- 5V per l'audio; dividiamo per 5 per portarlo a +/- 1.0f VST
         const float additatorVoltage = additator.outputs[bogaudio::Additator::AUDIO_OUTPUT].getVoltage();
-        float outSample = (additatorVoltage / 5.0f) * additatorGain;
-        outSample += sine.addOutput(args, additatorVoltage) * sineGain;
-        fmop.addOutput(args, outSample, fmopGain);
-        outSample *= (gateOpen ? masterGain : 0.0f);
+        float fmopSample = 0.0f;
+        fmop.addOutput(args, fmopSample, 1.0f);
+        const float sineSample = sine.addOutput(args, additatorVoltage);
 
-        leftChannel[i] = outSample;
-        if (rightChannel) rightChannel[i] = outSample;
+        float mixedLeft = 0.0f;
+        float mixedRight = 0.0f;
+        mixer.process(args, additatorVoltage, fmopSample * 5.0f, sineSample * 5.0f,
+                      mixedLeft, mixedRight);
+        float filteredLeft = 0.0f;
+        float filteredRight = 0.0f;
+        vcf.processSample(args, mixedLeft, mixedRight, filteredLeft, filteredRight);
+        leftChannel[i] = filteredLeft;
+        if (rightChannel)
+            rightChannel[i] = filteredRight;
     }
 }
 
@@ -135,7 +142,20 @@ void SineWaveAudioProcessor::setStateInformation(const void* data, int sizeInByt
 {
     if (auto xml = getXmlFromBinary(data, sizeInBytes))
         if (xml->hasTagName(apvts.state.getType()))
-            apvts.replaceState(juce::ValueTree::fromXml(*xml));
+        {
+            auto state = juce::ValueTree::fromXml(*xml);
+            if (!state.getChildWithProperty("id", "MIX_NOISE_GAIN").isValid())
+            {
+                auto masterGain = state.getChildWithProperty("id", "GAIN");
+                if (masterGain.isValid())
+                {
+                    const float oldValue = masterGain.getProperty("value", 0.7f);
+                    masterGain.setProperty(
+                        "value", std::cbrt(juce::jlimit(0.0f, 1.0f, oldValue)), nullptr);
+                }
+            }
+            apvts.replaceState(state);
+        }
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() {

@@ -9,8 +9,6 @@
 #define ANTIALIAS_FEEDBACK "antialias_feedback"
 #define ANTIALIAS_DEPTH "antialias_depth"
 
-namespace bogaudio {
-
 float FMOp::RatioParamQuantity::getDisplayValue() {
 	float v = getValue();
 	if (!module) {
@@ -61,9 +59,38 @@ void FMOp::Engine::sampleRateChange() {
 	sustainSL.setParams(sampleRate, 1.0f, 1.0f);
 }
 
+json_t* FMOp::saveToJson(json_t* root) {
+	json_object_set_new(root, INTERPOLATION, json_string(_interpolation == SineTableOscillator::INTERPOLATION_ON ? INTERPOLATION_VALUE_ON : INTERPOLATION_VALUE_OFF));
+	json_object_set_new(root, LINEAR_LEVEL, json_boolean(_linearLevel));
+	json_object_set_new(root, ANTIALIAS_FEEDBACK, json_boolean(_antiAliasFeedback));
+	json_object_set_new(root, ANTIALIAS_DEPTH, json_boolean(_antiAliasDepth));
+	return root;
+}
 
+void FMOp::loadFromJson(json_t* root) {
+	json_t* i = json_object_get(root, INTERPOLATION);
+	if (i) {
+		const char *s = json_string_value(i);
+		if (strcmp(s, INTERPOLATION_VALUE_ON) == 0) {
+			_interpolation = SineTableOscillator::INTERPOLATION_ON;
+		}
+	}
 
+	json_t* ll = json_object_get(root, LINEAR_LEVEL);
+	if (ll) {
+		_linearLevel = json_is_true(ll);
+	}
 
+	json_t* aaf = json_object_get(root, ANTIALIAS_FEEDBACK);
+	if (aaf) {
+		_antiAliasFeedback = json_is_true(aaf);
+	}
+
+	json_t* aad = json_object_get(root, ANTIALIAS_DEPTH);
+	if (aad) {
+		_antiAliasDepth = json_is_true(aad);
+	}
+}
 
 void FMOp::reset() {
 	for (int c = 0; c < _channels; ++c) {
@@ -256,12 +283,9 @@ void FMOp::processChannel(const ProcessArgs& args, int c) {
 }
 
 void FMOp::postProcessAlways(const ProcessArgs& args) {
-	float inverseChannels = _channels > 0 ? 1.0f / _channels : 0.0f;
-	lights[ATTACK_LIGHT].value = _attackLightSum * inverseChannels;
-	lights[DECAY_LIGHT].value = _decayLightSum * inverseChannels;
-	lights[SUSTAIN_LIGHT].value = _sustainLightSum * inverseChannels;
-	lights[RELEASE_LIGHT].value = _releaseLightSum * inverseChannels;
+	lights[ATTACK_LIGHT].value = _attackLightSum * _inverseChannels;
+	lights[DECAY_LIGHT].value = _decayLightSum * _inverseChannels;
+	lights[SUSTAIN_LIGHT].value = _sustainLightSum * _inverseChannels;
+	lights[RELEASE_LIGHT].value = _releaseLightSum * _inverseChannels;
 }
-
-} // namespace bogaudio
 

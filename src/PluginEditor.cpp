@@ -1,4 +1,6 @@
 #include "PluginEditor.h"
+#include <array>
+#include <vector>
 
 SineWaveAudioProcessorEditor::SineWaveAudioProcessorEditor(SineWaveAudioProcessor& p)
     : AudioProcessorEditor(&p), audioProcessor(p)
@@ -6,6 +8,7 @@ SineWaveAudioProcessorEditor::SineWaveAudioProcessorEditor(SineWaveAudioProcesso
     addAndMakeVisible(addPanel);
     addAndMakeVisible(fmGui.panel);
     addAndMakeVisible(sineGui.panel);
+    addAndMakeVisible(vcfGui.panel);
     addAndMakeVisible(mixerGui.panel);
 
     freqKnob.getSlider().setRange(-3.0, 6.0, 0.01);
@@ -64,7 +67,7 @@ SineWaveAudioProcessorEditor::SineWaveAudioProcessorEditor(SineWaveAudioProcesso
     };
 
     applyBuchlaTheme(*this);
-    setSize(700, 870);
+    setSize(1150, 1000);
 }
 
 SineWaveAudioProcessorEditor::~SineWaveAudioProcessorEditor() {}
@@ -79,26 +82,65 @@ void SineWaveAudioProcessorEditor::paint(juce::Graphics& g)
     g.drawText("SINE-WAVE", 18, 8, 300, 28, juce::Justification::centredLeft, false);
     g.setColour(juce::Colour(0xff8a857c));
     g.setFont(juce::FontOptions(12.0f));
-    g.drawText("BOGAUDIO ADDITATOR + FM-OP + SINE + MIXER", 0, 8, getWidth() - 18, 28, juce::Justification::centredRight, false);
+    g.drawText("ADDITATOR + FM-OP + SINE + SURGE XT VCF", 0, 8, getWidth() - 18, 28, juce::Justification::centredRight, false);
 }
 
 void SineWaveAudioProcessorEditor::resized()
 {
     auto area = getLocalBounds().reduced(14);
     area.removeFromTop(34);
-    auto mixerBounds = area.removeFromBottom(240);
+    auto mixerBounds = area.removeFromBottom(270);
     area.removeFromBottom(8);
-    const float scale = area.getHeight() / RackModulePanel::rackModuleHeight;
-    const int gap = juce::roundToInt(4.0f * scale);
-    const int addWidth = juce::roundToInt(addPanel.getWidthHp() * RackModulePanel::rackWidthPerHp * scale);
-    const int fmWidth = juce::roundToInt(fmGui.panel.getWidthHp() * RackModulePanel::rackWidthPerHp * scale);
-    const int sineWidth = juce::roundToInt(sineGui.panel.getWidthHp() * RackModulePanel::rackWidthPerHp * scale);
-    const int totalWidth = addWidth + fmWidth + sineWidth + gap * 2;
-    int x = area.getX() + (area.getWidth() - totalWidth) / 2;
-    addPanel.setBounds(x, area.getY(), addWidth, area.getHeight());
-    x += addWidth + gap;
-    fmGui.panel.setBounds(x, area.getY(), fmWidth, area.getHeight());
-    x += fmWidth + gap;
-    sineGui.panel.setBounds(x, area.getY(), sineWidth, area.getHeight());
+    std::array<RackModulePanel*, 4> modules{{
+        &addPanel, &fmGui.panel, &sineGui.panel, &vcfGui.panel
+    }};
+    const float baseScale = area.getHeight() / RackModulePanel::rackModuleHeight;
+    constexpr float moduleGap = 4.0f;
+    const float maxRowWidth = area.getWidth() / baseScale;
+
+    std::vector<std::vector<RackModulePanel*>> rows(1);
+    float rowWidth = 0.0f;
+    for (auto* module : modules)
+    {
+        const float width = module->getWidthHp() * RackModulePanel::rackWidthPerHp;
+        const float nextWidth = rowWidth + (rows.back().empty() ? 0.0f : moduleGap) + width;
+        if (!rows.back().empty() && nextWidth > maxRowWidth)
+        {
+            rows.emplace_back();
+            rowWidth = 0.0f;
+        }
+
+        rowWidth += (rows.back().empty() ? 0.0f : moduleGap) + width;
+        rows.back().push_back(module);
+    }
+
+    const float rowGap = 12.0f;
+    const float scale = juce::jmin(
+        baseScale,
+        area.getHeight() /
+            (rows.size() * RackModulePanel::rackModuleHeight + (rows.size() - 1) * rowGap));
+    const float rowHeight = RackModulePanel::rackModuleHeight * scale;
+    float y = area.getY() + (area.getHeight() - rows.size() * rowHeight
+        - (rows.size() - 1) * rowGap * scale) * 0.5f;
+
+    for (const auto& row : rows)
+    {
+        float totalWidth = 0.0f;
+        for (auto* module : row)
+            totalWidth += module->getWidthHp() * RackModulePanel::rackWidthPerHp * scale;
+        totalWidth += (row.size() - 1) * moduleGap * scale;
+
+        float x = area.getX() + (area.getWidth() - totalWidth) * 0.5f;
+        for (auto* module : row)
+        {
+            const int width = juce::roundToInt(
+                module->getWidthHp() * RackModulePanel::rackWidthPerHp * scale);
+            module->setBounds(juce::roundToInt(x), juce::roundToInt(y),
+                              width, juce::roundToInt(rowHeight));
+            x += width + moduleGap * scale;
+        }
+        y += (RackModulePanel::rackModuleHeight + rowGap) * scale;
+    }
+
     mixerGui.panel.setBounds(mixerBounds);
 }

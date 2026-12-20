@@ -5,6 +5,7 @@
 #include "FmOpGui.h"
 #include "SineGui.h"
 #include "MixerGui.h"
+#include "VcfGui.h"
 
 class SineWaveAudioProcessorEditor : public juce::AudioProcessorEditor
 {
@@ -38,6 +39,7 @@ private:
 
     FmOpGui fmGui{ audioProcessor.apvts };
     SineGui sineGui{ audioProcessor.apvts };
+    VcfGui vcfGui{ audioProcessor.apvts };
     MixerGui mixerGui{ audioProcessor.apvts };
 
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;

@@ -1,6 +1,5 @@
 
 #include "Additator.hpp"
-using namespace bogaudio;
 
 void Additator::Engine::reset() {
 	syncTrigger.reset();
