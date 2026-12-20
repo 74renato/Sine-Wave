@@ -31,6 +31,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout SineWaveAudioProcessor::crea
 
     FmOpBridge::addParams(params);
     SineBridge::addParams(params);
+    params.push_back(std::make_unique<juce::AudioParameterFloat>("MIX_ADD_GAIN", "Mixer channel 1 Additator", 0.0f, 1.0f, 1.0f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>("MIX_FMOP_GAIN", "Mixer channel 2 FM-OP", 0.0f, 1.0f, 1.0f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>("MIX_SINE_GAIN", "Mixer channel 3 Sine", 0.0f, 1.0f, 1.0f));
     return { params.begin(), params.end() };
 }
 
@@ -71,6 +74,9 @@ void SineWaveAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce
     float balance    = *apvts.getRawParameterValue("BALANCE");
     float filter     = *apvts.getRawParameterValue("FILTER");
     bool  cosine     = *apvts.getRawParameterValue("PHASE") >= 0.5f;
+    float additatorGain = *apvts.getRawParameterValue("MIX_ADD_GAIN");
+    float fmopGain = *apvts.getRawParameterValue("MIX_FMOP_GAIN");
+    float sineGain = *apvts.getRawParameterValue("MIX_SINE_GAIN");
     float masterGain = *apvts.getRawParameterValue("GAIN");
 
     additator.params[bogaudio::Additator::FREQUENCY_PARAM].setValue(freqOffset);
@@ -104,9 +110,9 @@ void SineWaveAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce
 
         // VCV Rack usa +/- 5V per l'audio; dividiamo per 5 per portarlo a +/- 1.0f VST
         const float additatorVoltage = additator.outputs[bogaudio::Additator::AUDIO_OUTPUT].getVoltage();
-        float outSample = additatorVoltage / 5.0f;
-        outSample += sine.addOutput(args, additatorVoltage);
-        fmop.addOutput(args, outSample, 1.0f);
+        float outSample = (additatorVoltage / 5.0f) * additatorGain;
+        outSample += sine.addOutput(args, additatorVoltage) * sineGain;
+        fmop.addOutput(args, outSample, fmopGain);
         outSample *= (gateOpen ? masterGain : 0.0f);
 
         leftChannel[i] = outSample;

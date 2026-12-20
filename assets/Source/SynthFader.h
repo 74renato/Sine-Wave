@@ -11,7 +11,8 @@ public:
     enum class ScaleType
     {
         ZeroToTen,      // 0, 2, 4, 6, 8, 10
-        BipolarFour     // -4, -2, 0, +2, +4
+        BipolarFour,    // -4, -2, 0, +2, +4
+        ZeroToOne       // 0.0 to 1.0
     };
 
     enum class FaderSize
@@ -188,6 +189,12 @@ public:
             const juce::String labels[] = { "-4", "", "-2", "", "0", "", "+2", "", "+4" };
             for (int i = 0; i <= 8; ++i)
                 drawStep(i / 8.0f, labels[i], (i % 2 != 0));
+        }
+        else if (scaleType == ScaleType::ZeroToOne)
+        {
+            const juce::String labels[] = { "0", "", "0.2", "", "0.4", "", "0.6", "", "0.8", "", "1" };
+            for (int i = 0; i <= 10; ++i)
+                drawStep(i / 10.0f, labels[i], (i % 2 != 0));
         }
         else
         {

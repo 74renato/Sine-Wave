@@ -11,11 +11,43 @@
 #include "SynthFader.h"
 #include "SynthModulePanel.h"
 
+enum class BuchlaKnobRole
+{
+    Frequency,
+    Level,
+    Modulation,
+    EnvelopeTime,
+    EnvelopeLevel,
+    HarmonicShape,
+    Balance,
+    Filter,
+    Phase
+};
+
+inline constexpr BuchlaCapColor getBuchlaCapColor(BuchlaKnobRole role) noexcept
+{
+    switch (role)
+    {
+    case BuchlaKnobRole::Frequency:     return BuchlaCapColor::Blue;
+    case BuchlaKnobRole::Level:         return BuchlaCapColor::Orange;
+    case BuchlaKnobRole::Modulation:    return BuchlaCapColor::Red;
+    case BuchlaKnobRole::EnvelopeTime:  return BuchlaCapColor::Yellow;
+    case BuchlaKnobRole::EnvelopeLevel: return BuchlaCapColor::Orange;
+    case BuchlaKnobRole::HarmonicShape: return BuchlaCapColor::White;
+    case BuchlaKnobRole::Balance:       return BuchlaCapColor::White;
+    case BuchlaKnobRole::Filter:        return BuchlaCapColor::Charcoal;
+    case BuchlaKnobRole::Phase:         return BuchlaCapColor::White;
+    }
+
+    return BuchlaCapColor::White;
+}
+
 // Knob Buchla con etichetta: usa questo per i parametri continui del plugin
 class BuchlaKnob : public juce::Component
 {
 public:
-    BuchlaKnob(const juce::String& name, BuchlaCapColor cap) : laf(cap)
+    BuchlaKnob(const juce::String& name, BuchlaKnobRole role)
+        : laf(getBuchlaCapColor(role))
     {
         slider.setSliderStyle(juce::Slider::RotaryVerticalDrag);
         slider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);

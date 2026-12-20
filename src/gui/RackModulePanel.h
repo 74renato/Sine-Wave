@@ -9,6 +9,7 @@ class RackModulePanel : public SynthModulePanel
 public:
     static constexpr float rackWidthPerHp = 15.0f;
     static constexpr float rackModuleHeight = 380.0f;
+    static constexpr float rackKnobDiameter = 26.0f;
 
     RackModulePanel(const juce::String& title, int widthHp)
         : SynthModulePanel(title, 1, true, SynthTheme::Buchla),
@@ -26,10 +27,14 @@ public:
         resized();
     }
 
-    void addKnobAt(BuchlaKnob& knob, float x, float y, float diameter)
+    void addKnobAt(BuchlaKnob& knob, float centerX, float centerY)
     {
         SynthModulePanel::addControl(knob);
-        controls.push_back({ &knob, x, y, diameter, diameter + 20.0f, true });
+        controls.push_back({
+            &knob, centerX - rackKnobDiameter * 0.5f,
+            centerY - rackKnobDiameter * 0.5f,
+            rackKnobDiameter, rackKnobDiameter + 20.0f, true
+        });
         resized();
     }
 

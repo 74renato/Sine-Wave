@@ -6,6 +6,7 @@ SineWaveAudioProcessorEditor::SineWaveAudioProcessorEditor(SineWaveAudioProcesso
     addAndMakeVisible(addPanel);
     addAndMakeVisible(fmGui.panel);
     addAndMakeVisible(sineGui.panel);
+    addAndMakeVisible(mixerGui.panel);
 
     freqKnob.getSlider().setRange(-3.0, 6.0, 0.01);
     partialsKnob.getSlider().setRange(1.0, 100.0, 1.0);
@@ -17,18 +18,17 @@ SineWaveAudioProcessorEditor::SineWaveAudioProcessorEditor(SineWaveAudioProcesso
     decayKnob.getSlider().setRange(-1.0, 3.0, 0.001);
     balanceKnob.getSlider().setRange(-1.0, 1.0, 0.001);
     filterKnob.getSlider().setRange(0.1, 1.9, 0.001);
-    gainKnob.getSlider().setRange(0.0, 1.0, 0.001);
 
-    addPanel.addKnobAt(freqKnob, 40.0f, 45.0f, 68.0f);
-    addPanel.addKnobAt(partialsKnob, 165.0f, 60.0f, 38.0f);
-    addPanel.addKnobAt(fineKnob, 30.0f, 160.0f, 16.0f);
-    addPanel.addKnobAt(widthKnob, 79.0f, 155.0f, 26.0f);
-    addPanel.addKnobAt(oskKnob, 132.0f, 155.0f, 26.0f);
-    addPanel.addKnobAt(eskKnob, 184.0f, 155.0f, 26.0f);
-    addPanel.addKnobAt(ampKnob, 25.0f, 218.0f, 26.0f);
-    addPanel.addKnobAt(decayKnob, 79.0f, 218.0f, 26.0f);
-    addPanel.addKnobAt(balanceKnob, 132.0f, 218.0f, 26.0f);
-    addPanel.addKnobAt(filterKnob, 184.0f, 218.0f, 26.0f);
+    addPanel.addKnobAt(freqKnob, 74.0f, 79.0f);
+    addPanel.addKnobAt(partialsKnob, 184.0f, 79.0f);
+    addPanel.addKnobAt(fineKnob, 38.0f, 168.0f);
+    addPanel.addKnobAt(widthKnob, 92.0f, 168.0f);
+    addPanel.addKnobAt(oskKnob, 145.0f, 168.0f);
+    addPanel.addKnobAt(eskKnob, 197.0f, 168.0f);
+    addPanel.addKnobAt(ampKnob, 38.0f, 231.0f);
+    addPanel.addKnobAt(decayKnob, 92.0f, 231.0f);
+    addPanel.addKnobAt(balanceKnob, 145.0f, 231.0f);
+    addPanel.addKnobAt(filterKnob, 197.0f, 231.0f);
     addPanel.addControlAt(phaseSwitch, 194.0f, 299.0f, 9.0f, 9.0f);
     addPanel.addControlAt(sinLed, 185.0f, 272.0f, 16.0f, 16.0f);
     addPanel.addControlAt(cosLed, 185.0f, 287.0f, 16.0f, 16.0f);
@@ -46,8 +46,6 @@ SineWaveAudioProcessorEditor::SineWaveAudioProcessorEditor(SineWaveAudioProcesso
     decayAttachment    = std::make_unique<SliderAttachment>(audioProcessor.apvts, "DECAY", decayKnob.getSlider());
     balanceAttachment  = std::make_unique<SliderAttachment>(audioProcessor.apvts, "BALANCE", balanceKnob.getSlider());
     filterAttachment   = std::make_unique<SliderAttachment>(audioProcessor.apvts, "FILTER", filterKnob.getSlider());
-    gainAttachment     = std::make_unique<SliderAttachment>(audioProcessor.apvts, "GAIN", gainKnob.getSlider());
-
     phaseAttachment = std::make_unique<juce::ParameterAttachment>(
         *audioProcessor.apvts.getParameter("PHASE"),
         [this](float v)
@@ -66,7 +64,7 @@ SineWaveAudioProcessorEditor::SineWaveAudioProcessorEditor(SineWaveAudioProcesso
     };
 
     applyBuchlaTheme(*this);
-    setSize(700, 620);
+    setSize(700, 870);
 }
 
 SineWaveAudioProcessorEditor::~SineWaveAudioProcessorEditor() {}
@@ -81,13 +79,15 @@ void SineWaveAudioProcessorEditor::paint(juce::Graphics& g)
     g.drawText("SINE-WAVE", 18, 8, 300, 28, juce::Justification::centredLeft, false);
     g.setColour(juce::Colour(0xff8a857c));
     g.setFont(juce::FontOptions(12.0f));
-    g.drawText("BOGAUDIO ADDITATOR + FM-OP + SINE", 0, 8, getWidth() - 18, 28, juce::Justification::centredRight, false);
+    g.drawText("BOGAUDIO ADDITATOR + FM-OP + SINE + MIXER", 0, 8, getWidth() - 18, 28, juce::Justification::centredRight, false);
 }
 
 void SineWaveAudioProcessorEditor::resized()
 {
     auto area = getLocalBounds().reduced(14);
     area.removeFromTop(34);
+    auto mixerBounds = area.removeFromBottom(240);
+    area.removeFromBottom(8);
     const float scale = area.getHeight() / RackModulePanel::rackModuleHeight;
     const int gap = juce::roundToInt(4.0f * scale);
     const int addWidth = juce::roundToInt(addPanel.getWidthHp() * RackModulePanel::rackWidthPerHp * scale);
@@ -100,4 +100,5 @@ void SineWaveAudioProcessorEditor::resized()
     fmGui.panel.setBounds(x, area.getY(), fmWidth, area.getHeight());
     x += fmWidth + gap;
     sineGui.panel.setBounds(x, area.getY(), sineWidth, area.getHeight());
+    mixerGui.panel.setBounds(mixerBounds);
 }

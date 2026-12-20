@@ -7,11 +7,11 @@
 
 struct SineGui {
     RackModulePanel panel{ "SINE", 3 };
-    BuchlaKnob frequency{ "FREQ", BuchlaCapColor::Blue };
+    BuchlaKnob frequency{ "FREQ", BuchlaKnobRole::Frequency };
     SynthOnOffButton slow{ "", "", SynthOnOffButton::ButtonSize::Small,
                            SynthTheme::Buchla, BuchlaSwitchColor::Orange };
-    BuchlaKnob fmDepth{ "FM", BuchlaCapColor::Orange };
-    BuchlaKnob phase{ "PHASE", BuchlaCapColor::White };
+    BuchlaKnob fmDepth{ "FM", BuchlaKnobRole::Modulation };
+    BuchlaKnob phase{ "PHASE", BuchlaKnobRole::Phase };
 
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
     using ButtonAttachment = juce::AudioProcessorValueTreeState::ButtonAttachment;
@@ -26,10 +26,10 @@ struct SineGui {
         fmDepth.getSlider().setRange(0.0, 1.0, 0.001);
         phase.getSlider().setRange(-1.0, 1.0, 0.001);
 
-        panel.addKnobAt(frequency, 9.5f, 27.0f, 26.0f);
+        panel.addKnobAt(frequency, 22.5f, 40.0f);
         panel.addControlAt(slow, 31.0f, 62.0f, 9.0f, 9.0f);
-        panel.addKnobAt(fmDepth, 14.5f, 92.5f, 16.0f);
-        panel.addKnobAt(phase, 14.5f, 134.5f, 16.0f);
+        panel.addKnobAt(fmDepth, 22.5f, 100.5f);
+        panel.addKnobAt(phase, 22.5f, 142.5f);
 
         frequencyAttachment = std::make_unique<SliderAttachment>(
             apvts, "SINE_FREQUENCY", frequency.getSlider());
