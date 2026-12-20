@@ -2,6 +2,7 @@
 #include <JuceHeader.h>
 #include "PluginProcessor.h"
 #include "gui/BuchlaGui.h"
+#include "FmOpGui.h"
 
 class SineWaveAudioProcessorEditor : public juce::AudioProcessorEditor
 {
@@ -33,6 +34,8 @@ private:
     MoogLed sinLed{ MoogLed::LedColor::Green, "SIN", MoogLed::LedSize::Small, true,  SynthTheme::Buchla };
     MoogLed cosLed{ MoogLed::LedColor::Green, "COS", MoogLed::LedSize::Small, false, SynthTheme::Buchla };
 
+
+    FmOpGui fmGui{ audioProcessor.apvts };
 
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
     std::unique_ptr<SliderAttachment> freqAttachment, partialsAttachment, fineAttachment,

@@ -4,6 +4,7 @@ SineWaveAudioProcessorEditor::SineWaveAudioProcessorEditor(SineWaveAudioProcesso
     : AudioProcessorEditor(&p), audioProcessor(p)
 {
     addAndMakeVisible(addPanel);
+    addAndMakeVisible(fmGui.panel);
 
     freqKnob.getSlider().setRange(-3.0, 6.0, 0.01);
     partialsKnob.getSlider().setRange(1.0, 100.0, 1.0);
@@ -81,12 +82,14 @@ void SineWaveAudioProcessorEditor::paint(juce::Graphics& g)
     g.drawText("SINE-WAVE", 18, 8, 300, 28, juce::Justification::centredLeft, false);
     g.setColour(juce::Colour(0xff8a857c));
     g.setFont(juce::FontOptions(12.0f));
-    g.drawText("BOGAUDIO ADDITATOR ENGINE", 0, 8, getWidth() - 18, 28, juce::Justification::centredRight, false);
+    g.drawText("BOGAUDIO ADDITATOR + FM-OP", 0, 8, getWidth() - 18, 28, juce::Justification::centredRight, false);
 }
 
 void SineWaveAudioProcessorEditor::resized()
 {
     auto area = getLocalBounds().reduced(14);
     area.removeFromTop(34);
-    addPanel.setBounds(area.reduced(4));
+    int w = area.getWidth() / 2;
+    addPanel.setBounds(area.removeFromLeft(w).reduced(4));
+    fmGui.panel.setBounds(area.reduced(4));
 }

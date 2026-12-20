@@ -1,0 +1,267 @@
+
+#include "FMOp.hpp"
+#include "dsp/pitch.hpp"
+
+#define INTERPOLATION "interpolation"
+#define INTERPOLATION_VALUE_ON "on"
+#define INTERPOLATION_VALUE_OFF "off"
+#define LINEAR_LEVEL "linearLevel"
+#define ANTIALIAS_FEEDBACK "antialias_feedback"
+#define ANTIALIAS_DEPTH "antialias_depth"
+
+namespace bogaudio {
+
+float FMOp::RatioParamQuantity::getDisplayValue() {
+	float v = getValue();
+	if (!module) {
+		return v;
+	}
+
+	if (v < 0.0f) {
+		return std::max(1.0f + v, 0.01f);
+	}
+	v *= 9.0f;
+	v += 1.0f;
+	return v;
+}
+
+void FMOp::RatioParamQuantity::setDisplayValue(float v) {
+	if (!module) {
+		return;
+	}
+
+	if (v < 1.0f) {
+		v = v - 1.0f;
+	}
+	else {
+		v -= 1.0f;
+		v /= 9.0f;
+	}
+	setValue(v);
+}
+
+bool FMOp::LevelParamQuantity::isLinear() {
+	return dynamic_cast<FMOp*>(module)->_linearLevel;
+}
+
+void FMOp::Engine::reset() {
+	envelope.reset();
+	gateTrigger.reset();
+}
+
+void FMOp::Engine::sampleRateChange() {
+	float sampleRate = APP->engine->getSampleRate();
+	envelope.setSampleRate(sampleRate);
+	phasor.setSampleRate(sampleRate);
+	decimator.setParams(sampleRate, oversample);
+	maxFrequency = 0.475f * sampleRate;
+	feedbackSL.setParams(sampleRate, 5.0f, 1.0f);
+	depthSL.setParams(sampleRate, 5.0f, 1.0f);
+	levelSL.setParams(sampleRate, 10.0f, 1.0f);
+	sustainSL.setParams(sampleRate, 1.0f, 1.0f);
+}
+
+
+
+
+
+void FMOp::reset() {
+	for (int c = 0; c < _channels; ++c) {
+		_engines[c]->reset();
+	}
+}
+
+void FMOp::sampleRateChange() {
+	for (int c = 0; c < _channels; ++c) {
+		_engines[c]->sampleRateChange();
+	}
+}
+
+bool FMOp::active() {
+	return outputs[AUDIO_OUTPUT].isConnected();
+}
+
+int FMOp::channels() {
+	return inputs[PITCH_INPUT].getChannels();
+}
+
+void FMOp::addChannel(int c) {
+	_engines[c] = new Engine();
+	_engines[c]->reset();
+	_engines[c]->sampleRateChange();
+	if (c > 0) {
+		_engines[c]->phasor.syncPhase(_engines[0]->phasor);
+	}
+}
+
+void FMOp::removeChannel(int c) {
+	delete _engines[c];
+	_engines[c] = NULL;
+}
+
+void FMOp::modulate() {
+	_levelEnvelopeOn = params[ENV_TO_LEVEL_PARAM].getValue() > 0.5f;
+	_feedbackEnvelopeOn = params[ENV_TO_FEEDBACK_PARAM].getValue() > 0.5f;
+	_depthEnvelopeOn = params[ENV_TO_DEPTH_PARAM].getValue() > 0.5f;
+}
+
+void FMOp::modulateChannel(int c) {
+	Engine& e = *_engines[c];
+
+	float pitchIn = 0.0f;
+	if (inputs[PITCH_INPUT].isConnected()) {
+		pitchIn = inputs[PITCH_INPUT].getVoltage(c);
+	}
+	float ratio = params[RATIO_PARAM].getValue();
+	if (ratio < 0.0f) {
+		ratio = std::max(1.0f + ratio, 0.01f);
+	}
+	else {
+		ratio *= 9.0f;
+		ratio += 1.0f;
+	}
+
+	float frequency = pitchIn;
+	frequency += params[FINE_PARAM].getValue() / 12.0f;
+	frequency = cvToFrequency(frequency);
+	frequency *= ratio;
+	frequency = clamp(frequency, -e.maxFrequency, e.maxFrequency);
+	e.phasor.setFrequency(frequency / (float)oversample);
+
+	bool envelopeOn = _levelEnvelopeOn || _feedbackEnvelopeOn || _depthEnvelopeOn;
+	if (envelopeOn && !e.envelopeOn) {
+		e.envelope.reset();
+	}
+	e.envelopeOn = envelopeOn;
+
+	if (e.envelopeOn) {
+		float sustain = params[SUSTAIN_PARAM].getValue();
+		if (inputs[SUSTAIN_INPUT].isConnected()) {
+			sustain *= clamp(inputs[SUSTAIN_INPUT].getPolyVoltage(c) / 10.0f, 0.0f, 1.0f);
+		}
+		e.envelope.setAttack(powf(params[ATTACK_PARAM].getValue(), 2.0f) * 10.f);
+		e.envelope.setDecay(powf(params[DECAY_PARAM].getValue(), 2.0f) * 10.f);
+		e.envelope.setSustain(e.sustainSL.next(sustain));
+		e.envelope.setRelease(powf(params[RELEASE_PARAM].getValue(), 2.0f) * 10.f);
+	}
+
+	e.feedback = params[FEEDBACK_PARAM].getValue();
+	if (inputs[FEEDBACK_INPUT].isConnected()) {
+		e.feedback *= clamp(inputs[FEEDBACK_INPUT].getPolyVoltage(c) / 10.0f, 0.0f, 1.0f);
+	}
+
+	e.depth = params[DEPTH_PARAM].getValue();
+	if (inputs[DEPTH_INPUT].isConnected()) {
+		e.depth *= clamp(inputs[DEPTH_INPUT].getPolyVoltage(c) / 10.0f, 0.0f, 1.0f);
+	}
+
+	e.level = params[LEVEL_PARAM].getValue();
+	if (inputs[LEVEL_INPUT].isConnected()) {
+		e.level *= clamp(inputs[LEVEL_INPUT].getPolyVoltage(c) / 10.0f, 0.0f, 1.0f);
+	}
+
+	e.sineTable.setInterpolation(_interpolation);
+}
+
+void FMOp::processAlways(const ProcessArgs& args) {
+	_attackLightSum = _decayLightSum = _sustainLightSum = _releaseLightSum = 0;
+}
+
+void FMOp::processChannel(const ProcessArgs& args, int c) {
+	Engine& e = *_engines[c];
+
+	float envelope = 0.0f;
+	if (e.envelopeOn) {
+		float gateIn = 0.0f;
+		if (inputs[GATE_INPUT].isConnected()) {
+			gateIn = inputs[GATE_INPUT].getPolyVoltage(c);
+		}
+		e.gateTrigger.process(gateIn);
+		e.envelope.setGate(e.gateTrigger.isHigh());
+		envelope = e.envelope.next();
+	}
+
+	float feedback = e.feedbackSL.next(e.feedback);
+	if (_feedbackEnvelopeOn) {
+		feedback *= envelope;
+	}
+	bool feedbackOn = feedback > 0.001f;
+
+	float out = e.levelSL.next(e.level);
+	if (_levelEnvelopeOn) {
+		out *= envelope;
+	}
+
+	float offset = 0.0f;
+	if (feedbackOn) {
+		offset = feedback * e.feedbackDelayedSample;
+	}
+
+	bool depthOn = false;
+	if (inputs[FM_INPUT].isConnected()) {
+		float depth = e.depthSL.next(e.depth);
+		if (_depthEnvelopeOn) {
+			depth *= envelope;
+		}
+		offset += inputs[FM_INPUT].getPolyVoltage(c) * depth * 2.0f;
+		depthOn = depth > 0.001f;
+	}
+
+	float sample = 0.0f;
+	if (out > 0.0001f) {
+		Phasor::phase_delta_t o = Phasor::radiansToPhase(offset);
+		if ((feedbackOn && _antiAliasFeedback) || (depthOn && _antiAliasDepth)) {
+			if (e.oversampleMix < 1.0f) {
+				e.oversampleMix += oversampleMixIncrement;
+			}
+		}
+		else if (e.oversampleMix > 0.0f) {
+			e.oversampleMix -= oversampleMixIncrement;
+		}
+
+		if (e.oversampleMix > 0.0f) {
+			for (int i = 0; i < oversample; ++i) {
+				e.phasor.advancePhase();
+				e.buffer[i] = e.sineTable.nextFromPhasor(e.phasor, o);
+			}
+			sample = e.oversampleMix * e.decimator.next(e.buffer);
+		}
+		else {
+			e.phasor.advancePhase(oversample);
+		}
+		if (e.oversampleMix < 1.0f) {
+			sample += (1.0f - e.oversampleMix) * e.sineTable.nextFromPhasor(e.phasor, o);
+		}
+
+		if (_linearLevel) {
+			sample *= out;
+		}
+		else {
+			out = (1.0f - out) * Amplifier::minDecibels;
+			e.amplifier.setLevel(out);
+			sample = e.amplifier.next(sample);
+		}
+	}
+	else {
+		e.phasor.advancePhase(oversample);
+	}
+
+	outputs[AUDIO_OUTPUT].setChannels(_channels);
+	outputs[AUDIO_OUTPUT].setVoltage(e.feedbackDelayedSample = amplitude * sample, c);
+
+	_attackLightSum += e.envelope.isStage(dsp::ADSR::ATTACK_STAGE);
+	_decayLightSum += e.envelope.isStage(dsp::ADSR::DECAY_STAGE);
+	_sustainLightSum += e.envelope.isStage(dsp::ADSR::SUSTAIN_STAGE);
+	_releaseLightSum += e.envelope.isStage(dsp::ADSR::RELEASE_STAGE);
+}
+
+void FMOp::postProcessAlways(const ProcessArgs& args) {
+	float inverseChannels = _channels > 0 ? 1.0f / _channels : 0.0f;
+	lights[ATTACK_LIGHT].value = _attackLightSum * inverseChannels;
+	lights[DECAY_LIGHT].value = _decayLightSum * inverseChannels;
+	lights[SUSTAIN_LIGHT].value = _sustainLightSum * inverseChannels;
+	lights[RELEASE_LIGHT].value = _releaseLightSum * inverseChannels;
+}
+
+} // namespace bogaudio
+

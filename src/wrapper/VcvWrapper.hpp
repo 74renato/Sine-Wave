@@ -6,6 +6,8 @@
 
 #define PORT_MAX_CHANNELS 16
 
+typedef struct json_t json_t;
+
 namespace rack {
     namespace math {
         inline float clamp(float x, float a, float b) {
@@ -15,6 +17,8 @@ namespace rack {
     using namespace math;
 
     namespace engine {
+        struct Module;
+
         struct Param {
             float value = 0.0f;
             float getValue() const { return value; }
@@ -22,6 +26,9 @@ namespace rack {
         };
 
         struct ParamQuantity {
+            Module* module = nullptr;
+            int paramId = -1;
+            Param* param = nullptr;
             std::string name;
             std::string unit;
             float minValue = 0.0f;
@@ -31,6 +38,17 @@ namespace rack {
             float displayMultiplier = 1.0f;
             float displayOffset = 0.0f;
             bool snapEnabled = false;
+
+            float getValue() const { return param ? param->getValue() : defaultValue; }
+            void setValue(float v) { if (param) param->setValue(v); }
+            virtual ~ParamQuantity() = default;
+            virtual float getDisplayValue() { return defaultValue; }
+            virtual void setDisplayValue(float v) { defaultValue = v; }
+            virtual bool isLinear() { return false; }
+            virtual std::string getDisplayValueString() { return name; }
+            virtual void setDisplayValueString(const std::string&) {}
+            virtual std::string getLabel() { return name; }
+            virtual void setLabel(const std::string& l) { name = l; }
         };
 
         struct Input {
@@ -100,6 +118,9 @@ namespace rack {
                     pq->displayBase = displayBase;
                     pq->displayMultiplier = displayMultiplier;
                     pq->displayOffset = displayOffset;
+                    pq->module = this;
+                    pq->paramId = paramId;
+                    pq->param = &params[paramId];
                     paramQuantities[paramId] = pq;
                     return pq;
                 }
@@ -110,6 +131,9 @@ namespace rack {
                 configParam(paramId, minValue, maxValue, defaultValue, name);
             }
 
+            void configButton(int paramId, std::string name = "") {
+                configParam(paramId, 0.0f, 1.0f, 0.0f, name);
+            }
             void configInput(int, std::string = "") {}
             void configOutput(int, std::string = "") {}
             void configLight(int, std::string = "") {}
@@ -117,6 +141,10 @@ namespace rack {
             virtual void process(const ProcessArgs&) {}
             virtual void onSampleRateChange() {}
             virtual void onReset() {}
+            virtual json_t* saveToJson(json_t* root) { return root; }
+            virtual void loadFromJson(json_t*) {}
+            virtual void onAdd() {}
+            virtual void onRemove() {}
             virtual ~Module() {
                 for (auto* pq : paramQuantities) delete pq;
             }

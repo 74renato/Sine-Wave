@@ -28,12 +28,15 @@ juce::AudioProcessorValueTreeState::ParameterLayout SineWaveAudioProcessor::crea
     params.push_back(std::make_unique<juce::AudioParameterBool>("PHASE", "Phase Cosine", false));
     params.push_back(std::make_unique<juce::AudioParameterFloat>("GAIN", "Master Gain", 0.0f, 1.0f, 0.7f));
 
+    FmOpBridge::addParams(params);
     return { params.begin(), params.end() };
 }
 
 void SineWaveAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock) {
     VcvEngineContext::setSampleRate((float)sampleRate);
     additator.onSampleRateChange();
+    fmop.init();
+    fmop.mod.onSampleRateChange();
 }
 
 void SineWaveAudioProcessor::releaseResources() {}
@@ -81,6 +84,7 @@ void SineWaveAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce
 
     // Invia il voltaggio 1V/Oct all'ingresso PITCH di Additator
     additator.inputs[bogaudio::Additator::PITCH_INPUT].setVoltage(currentPitchVoltage, true);
+    fmop.sync(apvts, currentPitchVoltage);
 
     Module::ProcessArgs args;
     args.sampleRate = (float)getSampleRate();
@@ -96,6 +100,7 @@ void SineWaveAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce
 
         // VCV Rack usa +/- 5V per l'audio; dividiamo per 5 per portarlo a +/- 1.0f VST
         float outSample = (additator.outputs[bogaudio::Additator::AUDIO_OUTPUT].getVoltage() / 5.0f);
+        fmop.addOutput(args, outSample, 1.0f);
         outSample *= (gateOpen ? masterGain : 0.0f);
 
         leftChannel[i] = outSample;
