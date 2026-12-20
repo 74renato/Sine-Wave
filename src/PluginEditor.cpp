@@ -31,10 +31,9 @@ SineWaveAudioProcessorEditor::SineWaveAudioProcessorEditor(SineWaveAudioProcesso
 
 SineWaveAudioProcessorEditor::~SineWaveAudioProcessorEditor() {}
 
-void SineWaveAudioProcessorEditor::childAdded(juce::Component* child)
+void SineWaveAudioProcessorEditor::childrenChanged()
 {
-    if (child != nullptr)
-        applyBuchlaTheme(*child); // ogni nuovo modulo inserito eredita il tema Buchla
+    applyBuchlaTheme(*this); // ogni nuovo modulo inserito eredita il tema Buchla
 }
 
 void SineWaveAudioProcessorEditor::paint(juce::Graphics& g)

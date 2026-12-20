@@ -11,7 +11,7 @@ public:
 
     void paint(juce::Graphics&) override;
     void resized() override;
-    void childAdded(juce::Component* child) override; // auto-tema Buchla sui nuovi moduli
+    void childrenChanged() override; // auto-tema Buchla sui nuovi moduli
 
 private:
     SineWaveAudioProcessor& audioProcessor;
