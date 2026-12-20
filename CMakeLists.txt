@@ -19,7 +19,9 @@ FetchContent_Declare(
     GIT_SHALLOW TRUE
 )
 set(JANSSON_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
 FetchContent_MakeAvailable(Jansson)
+unset(CMAKE_POLICY_VERSION_MINIMUM)
 FetchContent_GetProperties(Jansson SOURCE_DIR JANSSON_SOURCE_DIR BINARY_DIR JANSSON_BINARY_DIR)
 
 FetchContent_Declare(
