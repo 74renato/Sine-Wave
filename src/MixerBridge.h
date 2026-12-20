@@ -2,6 +2,7 @@
 
 #include <JuceHeader.h>
 #include <array>
+#include "wrapper/RackHelpersCompatibility.hpp"
 #include "modules/surge/Mixer.h"
 
 struct MixerBridge {

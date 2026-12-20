@@ -1,6 +1,7 @@
 #pragma once
 
 #include <JuceHeader.h>
+#include "wrapper/RackHelpersCompatibility.hpp"
 #include "modules/surge/VCF.h"
 
 struct VcfBridge {
