@@ -1,0 +1,61 @@
+#pragma once
+#include <JuceHeader.h>
+#include "SynthTheme.h"
+#include "BuchlaKnobLookAndFeel.h"
+#include "BuchlaPointerLookAndFeel.h"
+#include "MoogLed.h"
+#include "MoogToggleSwitch.h"
+#include "MoogRotarySelector.h"
+#include "MinimoogControl.h"
+#include "MinimoogRockerSwitch.h"
+#include "SynthFader.h"
+#include "SynthModulePanel.h"
+
+// Knob Buchla con etichetta: usa questo per i parametri continui del plugin
+class BuchlaKnob : public juce::Component
+{
+public:
+    BuchlaKnob(const juce::String& name, BuchlaCapColor cap) : laf(cap)
+    {
+        slider.setSliderStyle(juce::Slider::RotaryVerticalDrag);
+        slider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
+        slider.setLookAndFeel(&laf);
+        slider.setRotaryParameters(juce::degreesToRadians(225.0f),
+                                   juce::degreesToRadians(495.0f), true);
+        addAndMakeVisible(slider);
+        label.setText(name, juce::dontSendNotification);
+        label.setJustificationType(juce::Justification::centred);
+        label.setColour(juce::Label::textColourId, juce::Colour(0xff1a1918));
+        label.setFont(juce::FontOptions(12.5f, juce::Font::bold));
+        addAndMakeVisible(label);
+    }
+    ~BuchlaKnob() override { slider.setLookAndFeel(nullptr); }
+    juce::Slider& getSlider() { return slider; }
+    void resized() override
+    {
+        auto b = getLocalBounds();
+        label.setBounds(b.removeFromTop(20));
+        int side = juce::jmin(b.getWidth(), b.getHeight());
+        slider.setBounds(b.withSizeKeepingCentre(side, side));
+    }
+private:
+    BuchlaKnobLookAndFeel laf;
+    juce::Slider slider;
+    juce::Label label;
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(BuchlaKnob)
+};
+
+// Applica ricorsivamente il tema Buchla a qualsiasi controllo noto.
+// Viene invocata automaticamente su ogni nuovo child aggiunto all'editor.
+inline void applyBuchlaTheme(juce::Component& c)
+{
+    if      (auto* p = dynamic_cast<SynthModulePanel*>(&c))     p->setTheme(SynthTheme::Buchla);
+    else if (auto* p = dynamic_cast<MoogRotarySelector*>(&c))   p->setTheme(SynthTheme::Buchla);
+    else if (auto* p = dynamic_cast<MinimoogControl*>(&c))      p->setTheme(SynthTheme::Buchla);
+    else if (auto* p = dynamic_cast<SynthFader*>(&c))           p->setTheme(SynthTheme::Buchla);
+    else if (auto* p = dynamic_cast<MoogToggleSwitch*>(&c))     p->setTheme(SynthTheme::Buchla);
+    else if (auto* p = dynamic_cast<MinimoogRockerSwitch*>(&c)) p->setTheme(SynthTheme::Buchla);
+    else if (auto* p = dynamic_cast<MoogLed*>(&c))              p->setTheme(SynthTheme::Buchla);
+    for (auto* child : c.getChildren())
+        applyBuchlaTheme(*child);
+}

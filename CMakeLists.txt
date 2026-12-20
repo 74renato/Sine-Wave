@@ -27,6 +27,8 @@ juce_add_plugin(SineWave
     PRODUCT_NAME "Sine-Wave"
 )
 
+juce_generate_juce_header(SineWave)
+
 target_sources(SineWave PRIVATE
     src/PluginProcessor.cpp
     src/PluginEditor.cpp
@@ -39,6 +41,7 @@ target_sources(SineWave PRIVATE
 )
 
 target_include_directories(SineWave PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/assets/Source
     src
     src/wrapper
     src/modules/bogaudio
