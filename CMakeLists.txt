@@ -147,5 +147,5 @@ endif()
 
 target_compile_options(SineWave PRIVATE
     $<$<CXX_COMPILER_ID:MSVC>:/Zc:__cplusplus>
-    $<$<CXX_COMPILER_ID:MSVC>:/FI${CMAKE_CURRENT_SOURCE_DIR}/src/wrapper/RackHelpersCompatibility.hpp>
+    "$<$<AND:$<COMPILE_LANGUAGE:CXX>,$<CXX_COMPILER_ID:MSVC>>:/FI${CMAKE_CURRENT_SOURCE_DIR}/src/wrapper/RackHelpersCompatibility.hpp>"
 )
