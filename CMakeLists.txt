@@ -30,6 +30,10 @@ juce_add_plugin(SineWave
 juce_generate_juce_header(SineWave)
 
 target_sources(SineWave PRIVATE
+    src/modules/bogaudio/FmOp.cpp
+    src/modules/bogaudio/dsp/analyzer.cpp
+    src/modules/bogaudio/dsp/envelope.cpp
+    src/modules/bogaudio/dsp/noise.cpp
     src/PluginProcessor.cpp
     src/PluginEditor.cpp
     src/wrapper/VcvWrapper.cpp

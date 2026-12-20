@@ -3,10 +3,8 @@
 SineWaveAudioProcessorEditor::SineWaveAudioProcessorEditor(SineWaveAudioProcessor& p)
     : AudioProcessorEditor(&p), audioProcessor(p)
 {
-    addAndMakeVisible(oscPanel);
-    addAndMakeVisible(skewPanel);
-    addAndMakeVisible(mixPanel);
-    addAndMakeVisible(outPanel);
+    addAndMakeVisible(addPanel);
+    addAndMakeVisible(fmGui.panel);
 
     freqKnob.getSlider().setRange(-3.0, 6.0, 0.01);
     partialsKnob.getSlider().setRange(1.0, 100.0, 1.0);
@@ -20,20 +18,21 @@ SineWaveAudioProcessorEditor::SineWaveAudioProcessorEditor(SineWaveAudioProcesso
     filterKnob.getSlider().setRange(0.1, 1.9, 0.001);
     gainKnob.getSlider().setRange(0.0, 1.0, 0.001);
 
-    oscPanel.addControl(freqKnob);
-    oscPanel.addControl(partialsKnob);
-    skewPanel.addControl(fineKnob);
-    skewPanel.addControl(widthKnob);
-    skewPanel.addControl(oskKnob);
-    skewPanel.addControl(eskKnob);
-    mixPanel.addControl(ampKnob);
-    mixPanel.addControl(decayKnob);
-    mixPanel.addControl(balanceKnob);
-    mixPanel.addControl(filterKnob);
-    outPanel.addControl(gainKnob);
-    outPanel.addControl(phaseSwitch);
-    outPanel.addControl(sinLed);
-    outPanel.addControl(cosLed);
+    // Tutti i controlli Additator in UN unico pannello
+    addPanel.addControl(freqKnob);
+    addPanel.addControl(partialsKnob);
+    addPanel.addControl(fineKnob);
+    addPanel.addControl(widthKnob);
+    addPanel.addControl(oskKnob);
+    addPanel.addControl(eskKnob);
+    addPanel.addControl(ampKnob);
+    addPanel.addControl(decayKnob);
+    addPanel.addControl(balanceKnob);
+    addPanel.addControl(filterKnob);
+    addPanel.addControl(gainKnob);
+    addPanel.addControl(phaseSwitch);
+    addPanel.addControl(sinLed);
+    addPanel.addControl(cosLed);
 
     sinLed.setClickToToggle(false);
     cosLed.setClickToToggle(false);
@@ -61,7 +60,6 @@ SineWaveAudioProcessorEditor::SineWaveAudioProcessorEditor(SineWaveAudioProcesso
         },
         nullptr);
     phaseAttachment->sendInitialUpdate();
-
     phaseSwitch.onStateChange = [this](int pos)
     {
         if (phaseAttachment != nullptr)
@@ -69,15 +67,12 @@ SineWaveAudioProcessorEditor::SineWaveAudioProcessorEditor(SineWaveAudioProcesso
     };
 
     applyBuchlaTheme(*this);
-    setSize(1340, 430);
+    setSize(1340, 620);
 }
 
 SineWaveAudioProcessorEditor::~SineWaveAudioProcessorEditor() {}
 
-void SineWaveAudioProcessorEditor::childrenChanged()
-{
-    applyBuchlaTheme(*this);
-}
+void SineWaveAudioProcessorEditor::childrenChanged() { applyBuchlaTheme(*this); }
 
 void SineWaveAudioProcessorEditor::paint(juce::Graphics& g)
 {
@@ -87,16 +82,14 @@ void SineWaveAudioProcessorEditor::paint(juce::Graphics& g)
     g.drawText("SINE-WAVE", 18, 8, 300, 28, juce::Justification::centredLeft, false);
     g.setColour(juce::Colour(0xff8a857c));
     g.setFont(juce::FontOptions(12.0f));
-    g.drawText("BOGAUDIO ADDITATOR ENGINE", 0, 8, getWidth() - 18, 28, juce::Justification::centredRight, false);
+    g.drawText("BOGAUDIO ADDITATOR + FM-OP", 0, 8, getWidth() - 18, 28, juce::Justification::centredRight, false);
 }
 
 void SineWaveAudioProcessorEditor::resized()
 {
     auto area = getLocalBounds().reduced(14);
     area.removeFromTop(34);
-    int panelW = area.getWidth() / 4;
-    oscPanel.setBounds(area.removeFromLeft(panelW).reduced(4));
-    skewPanel.setBounds(area.removeFromLeft(panelW).reduced(4));
-    mixPanel.setBounds(area.removeFromLeft(panelW).reduced(4));
-    outPanel.setBounds(area.reduced(4));
+    int w = area.getWidth() / 2;
+    addPanel.setBounds(area.removeFromLeft(w).reduced(4));
+    fmGui.panel.setBounds(area.reduced(4));
 }

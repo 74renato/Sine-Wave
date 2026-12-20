@@ -49,6 +49,7 @@ private:
 // Viene invocata automaticamente su ogni nuovo child aggiunto all'editor.
 inline void applyBuchlaTheme(juce::Component& c)
 {
+    c.setPaintingIsUnclipped(true); // ombre fuori bounds senza righe di clipping
     if      (auto* p = dynamic_cast<SynthModulePanel*>(&c))     p->setTheme(SynthTheme::Buchla);
     else if (auto* p = dynamic_cast<MoogRotarySelector*>(&c))   p->setTheme(SynthTheme::Buchla);
     else if (auto* p = dynamic_cast<MinimoogControl*>(&c))      p->setTheme(SynthTheme::Buchla);
