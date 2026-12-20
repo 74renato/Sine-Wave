@@ -14,10 +14,18 @@ juce::AudioProcessorValueTreeState::ParameterLayout SineWaveAudioProcessor::crea
     std::vector<std::unique_ptr<juce::RangedAudioParameter>> params;
     
     // Parametri principali esposti al VST (collegheremo qui la tua grafica)
-    params.push_back(std::make_unique<juce::AudioParameterFloat>("FREQ", "Frequency", -3.0f, 3.0f, 0.0f));
-    params.push_back(std::make_unique<juce::AudioParameterInt>("PARTIALS", "Partials", 1, 16, 8));
-    params.push_back(std::make_unique<juce::AudioParameterFloat>("DECAY", "Decay", -1.0f, 1.0f, 0.0f));
+        // Tutti i parametri del modulo Bogaudio Additator (range/default fedeli al modulo)
+    params.push_back(std::make_unique<juce::AudioParameterFloat>("FREQ", "Frequency", -3.0f, 6.0f, 0.0f));
+    params.push_back(std::make_unique<juce::AudioParameterInt>("PARTIALS", "Partials", 1, 100, 20));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>("FINE", "Fine", -1.0f, 1.0f, 0.0f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>("WIDTH", "Width", 0.0f, 2.0f, 1.0f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>("OSK", "Odd Skew", -0.99f, 0.99f, 0.0f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>("ESK", "Even Skew", -0.99f, 0.99f, 0.0f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>("AMP", "Amp Norm", 1.0f, 5.0f, 3.0f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>("DECAY", "Decay", -1.0f, 3.0f, 1.0f));
     params.push_back(std::make_unique<juce::AudioParameterFloat>("BALANCE", "Odd/Even Balance", -1.0f, 1.0f, 0.0f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>("FILTER", "Filter", 0.1f, 1.9f, 1.0f));
+    params.push_back(std::make_unique<juce::AudioParameterBool>("PHASE", "Phase Cosine", false));
     params.push_back(std::make_unique<juce::AudioParameterFloat>("GAIN", "Master Gain", 0.0f, 1.0f, 0.7f));
 
     return { params.begin(), params.end() };
@@ -46,16 +54,30 @@ void SineWaveAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce
     }
 
     // 2. Aggiorna i parametri di Additator dalle manopole VST
-    float freqOffset = *apvts.getRawParameterValue("FREQ");
-    float partials = *apvts.getRawParameterValue("PARTIALS");
-    float decay = *apvts.getRawParameterValue("DECAY");
-    float balance = *apvts.getRawParameterValue("BALANCE");
+        float freqOffset = *apvts.getRawParameterValue("FREQ");
+    float partials   = *apvts.getRawParameterValue("PARTIALS");
+    float fine       = *apvts.getRawParameterValue("FINE");
+    float width      = *apvts.getRawParameterValue("WIDTH");
+    float osk        = *apvts.getRawParameterValue("OSK");
+    float esk        = *apvts.getRawParameterValue("ESK");
+    float amp        = *apvts.getRawParameterValue("AMP");
+    float decay      = *apvts.getRawParameterValue("DECAY");
+    float balance    = *apvts.getRawParameterValue("BALANCE");
+    float filter     = *apvts.getRawParameterValue("FILTER");
+    bool  cosine     = *apvts.getRawParameterValue("PHASE") >= 0.5f;
     float masterGain = *apvts.getRawParameterValue("GAIN");
 
     additator.params[bogaudio::Additator::FREQUENCY_PARAM].setValue(freqOffset);
     additator.params[bogaudio::Additator::PARTIALS_PARAM].setValue(partials);
+    additator.params[bogaudio::Additator::FINE_PARAM].setValue(fine);
+    additator.params[bogaudio::Additator::WIDTH_PARAM].setValue(width);
+    additator.params[bogaudio::Additator::ODD_SKEW_PARAM].setValue(osk);
+    additator.params[bogaudio::Additator::EVEN_SKEW_PARAM].setValue(esk);
+    additator.params[bogaudio::Additator::GAIN_PARAM].setValue(amp);
     additator.params[bogaudio::Additator::DECAY_PARAM].setValue(decay);
     additator.params[bogaudio::Additator::BALANCE_PARAM].setValue(balance);
+    additator.params[bogaudio::Additator::FILTER_PARAM].setValue(filter);
+    additator.params[bogaudio::Additator::PHASE_PARAM].setValue(cosine ? 2.0f : 1.0f);
 
     // Invia il voltaggio 1V/Oct all'ingresso PITCH di Additator
     additator.inputs[bogaudio::Additator::PITCH_INPUT].setVoltage(currentPitchVoltage, true);
@@ -85,8 +107,19 @@ juce::AudioProcessorEditor* SineWaveAudioProcessor::createEditor() {
     return new SineWaveAudioProcessorEditor(*this);
 }
 
-void SineWaveAudioProcessor::getStateInformation(juce::MemoryBlock& destData) {}
-void SineWaveAudioProcessor::setStateInformation(const void* data, int sizeInBytes) {}
+void SineWaveAudioProcessor::getStateInformation(juce::MemoryBlock& destData)
+{
+    if (auto state = apvts.copyState(); state.isValid())
+        if (auto xml = state.createXml())
+            copyXmlToBinary(*xml, destData);
+}
+
+void SineWaveAudioProcessor::setStateInformation(const void* data, int sizeInBytes)
+{
+    if (auto xml = getXmlFromBinary(data, sizeInBytes))
+        if (xml->hasTagName(apvts.state.getType()))
+            apvts.replaceState(juce::ValueTree::fromXml(*xml));
+}
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() {
     return new SineWaveAudioProcessor();
