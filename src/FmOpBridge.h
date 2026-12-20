@@ -32,7 +32,7 @@ struct FmOpBridge {
         mod.params[bogaudio::FMOp::ENV_TO_LEVEL_PARAM].setValue(*apvts.getRawParameterValue("FM_ENV_TO_LEVEL"));
         mod.params[bogaudio::FMOp::ENV_TO_FEEDBACK_PARAM].setValue(*apvts.getRawParameterValue("FM_ENV_TO_FEEDBACK"));
         mod.params[bogaudio::FMOp::ENV_TO_DEPTH_PARAM].setValue(*apvts.getRawParameterValue("FM_ENV_TO_DEPTH"));
-        mod.inputs[4].setVoltage(pitchV, true);
+        mod.inputs[bogaudio::FMOp::PITCH_INPUT].setVoltage(pitchV);
     }
     void addOutput(const rack::engine::Module::ProcessArgs& args, float& out, float gain) {
         mod.process(args);

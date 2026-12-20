@@ -6,6 +6,7 @@ SineWaveAudioProcessor::SineWaveAudioProcessor()
       apvts(*this, nullptr, "Parameters", createParameterLayout()) {
     // Inizializza il canale 0 del motore VCV per evitare crash da puntatore nullo (_engines[0])
     additator.addChannel(0);
+    sine.init();
 }
 
 SineWaveAudioProcessor::~SineWaveAudioProcessor() {}
@@ -29,6 +30,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout SineWaveAudioProcessor::crea
     params.push_back(std::make_unique<juce::AudioParameterFloat>("GAIN", "Master Gain", 0.0f, 1.0f, 0.7f));
 
     FmOpBridge::addParams(params);
+    SineBridge::addParams(params);
     return { params.begin(), params.end() };
 }
 
@@ -37,6 +39,7 @@ void SineWaveAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBloc
     additator.onSampleRateChange();
     fmop.init();
     fmop.mod.onSampleRateChange();
+    sine.mod.onSampleRateChange();
 }
 
 void SineWaveAudioProcessor::releaseResources() {}
@@ -83,8 +86,9 @@ void SineWaveAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce
     additator.params[bogaudio::Additator::PHASE_PARAM].setValue(cosine ? 2.0f : 1.0f);
 
     // Invia il voltaggio 1V/Oct all'ingresso PITCH di Additator
-    additator.inputs[bogaudio::Additator::PITCH_INPUT].setVoltage(currentPitchVoltage, true);
+    additator.inputs[bogaudio::Additator::PITCH_INPUT].setVoltage(currentPitchVoltage);
     fmop.sync(apvts, currentPitchVoltage);
+    sine.sync(apvts, currentPitchVoltage, gateOpen);
 
     Module::ProcessArgs args;
     args.sampleRate = (float)getSampleRate();
@@ -99,7 +103,9 @@ void SineWaveAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce
         additator.process(args);
 
         // VCV Rack usa +/- 5V per l'audio; dividiamo per 5 per portarlo a +/- 1.0f VST
-        float outSample = (additator.outputs[bogaudio::Additator::AUDIO_OUTPUT].getVoltage() / 5.0f);
+        const float additatorVoltage = additator.outputs[bogaudio::Additator::AUDIO_OUTPUT].getVoltage();
+        float outSample = additatorVoltage / 5.0f;
+        outSample += sine.addOutput(args, additatorVoltage);
         fmop.addOutput(args, outSample, 1.0f);
         outSample *= (gateOpen ? masterGain : 0.0f);
 

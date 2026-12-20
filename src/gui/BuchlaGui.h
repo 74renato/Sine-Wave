@@ -31,17 +31,34 @@ public:
     }
     ~BuchlaKnob() override { slider.setLookAndFeel(nullptr); }
     juce::Slider& getSlider() { return slider; }
+    void setRackLayoutScale(float scale)
+    {
+        rackLayoutScale = scale;
+        resized();
+    }
     void resized() override
     {
         auto b = getLocalBounds();
-        label.setBounds(b.removeFromTop(20));
-        int side = juce::jmin(b.getWidth(), b.getHeight());
-        slider.setBounds(b.withSizeKeepingCentre(side, side));
+        if (rackLayoutScale > 0.0f)
+        {
+            int labelHeight = juce::roundToInt(20.0f * rackLayoutScale);
+            int side = juce::jmin(b.getWidth(), b.getHeight() - labelHeight);
+            slider.setBounds(b.removeFromTop(side).withSizeKeepingCentre(side, side));
+            label.setBounds(b.removeFromTop(labelHeight));
+            label.setFont(juce::FontOptions(9.0f * rackLayoutScale, juce::Font::bold));
+        }
+        else
+        {
+            label.setBounds(b.removeFromTop(20));
+            int side = juce::jmin(b.getWidth(), b.getHeight());
+            slider.setBounds(b.withSizeKeepingCentre(side, side));
+        }
     }
 private:
     BuchlaKnobLookAndFeel laf;
     juce::Slider slider;
     juce::Label label;
+    float rackLayoutScale = 0.0f;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(BuchlaKnob)
 };
 

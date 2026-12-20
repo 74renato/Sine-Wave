@@ -3,6 +3,7 @@
 #include "PluginProcessor.h"
 #include "gui/BuchlaGui.h"
 #include "FmOpGui.h"
+#include "SineGui.h"
 
 class SineWaveAudioProcessorEditor : public juce::AudioProcessorEditor
 {
@@ -16,7 +17,7 @@ public:
 private:
     SineWaveAudioProcessor& audioProcessor;
 
-    SynthModulePanel addPanel{ "ADDITATOR", 7 }; // UNICO pannello per tutti i controlli Additator
+    RackModulePanel addPanel{ "ADDITATOR", 15 };
 
     BuchlaKnob freqKnob{ "FREQ", BuchlaCapColor::Blue };
     BuchlaKnob partialsKnob{ "PARTIALS", BuchlaCapColor::Yellow };
@@ -29,13 +30,14 @@ private:
     BuchlaKnob balanceKnob{ "BALANCE", BuchlaCapColor::White };
     BuchlaKnob filterKnob{ "FILTER", BuchlaCapColor::Charcoal };
     BuchlaKnob gainKnob{ "GAIN", BuchlaCapColor::Red };
-    MoogToggleSwitch phaseSwitch{ MoogToggleSwitch::SwitchMode::TwoWay, "SIN", "COS", "",
-                                  MoogToggleSwitch::SwitchSize::Small, SynthTheme::Buchla };
+    SynthOnOffButton phaseSwitch{ "", "", SynthOnOffButton::ButtonSize::Small,
+                                  SynthTheme::Buchla, BuchlaSwitchColor::Blue };
     MoogLed sinLed{ MoogLed::LedColor::Green, "SIN", MoogLed::LedSize::Small, true,  SynthTheme::Buchla };
     MoogLed cosLed{ MoogLed::LedColor::Green, "COS", MoogLed::LedSize::Small, false, SynthTheme::Buchla };
 
 
     FmOpGui fmGui{ audioProcessor.apvts };
+    SineGui sineGui{ audioProcessor.apvts };
 
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
     std::unique_ptr<SliderAttachment> freqAttachment, partialsAttachment, fineAttachment,

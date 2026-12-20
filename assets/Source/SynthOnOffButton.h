@@ -85,12 +85,18 @@ public:
 
     void paintButton(juce::Graphics& g, bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown) override
     {
-        ensureSatinGrainImage();
-
         auto pref = getPreferredSize();
         int activeW = juce::jmin(getWidth(), pref.x);
         int activeH = juce::jmin(getHeight(), pref.y);
         auto bounds = getLocalBounds().withSizeKeepingCentre(activeW, activeH).toFloat();
+
+        if (activeW < 24 || activeH < 24)
+        {
+            paintCompactButton(g, bounds, shouldDrawButtonAsHighlighted);
+            return;
+        }
+
+        ensureSatinGrainImage();
 
         const bool isBuchla = (currentTheme == SynthTheme::Buchla);
         auto textColour = isBuchla ? juce::Colour(0xff1a1918) : juce::Colour(0xffe6e1d6);
@@ -117,6 +123,49 @@ private:
     BuchlaSwitchColor buchlaColor = BuchlaSwitchColor::Orange;
     MoogLedTint moogLedTint = MoogLedTint::Amber;
     juce::Image cachedSatinGrain;
+
+    void paintCompactButton(juce::Graphics& g, juce::Rectangle<float> bounds, bool isHighlighted)
+    {
+        juce::Colour faceColour;
+        if (currentTheme == SynthTheme::Buchla)
+        {
+            switch (buchlaColor)
+            {
+            case BuchlaSwitchColor::Red: faceColour = juce::Colour(0xffcf2e22); break;
+            case BuchlaSwitchColor::Blue: faceColour = juce::Colour(0xff1e72cc); break;
+            case BuchlaSwitchColor::Charcoal: faceColour = juce::Colour(0xff383735); break;
+            case BuchlaSwitchColor::Orange:
+            default: faceColour = juce::Colour(0xffe35d14); break;
+            }
+        }
+        else
+        {
+            switch (moogLedTint)
+            {
+            case MoogLedTint::Red: faceColour = juce::Colour(0xffc3261b); break;
+            case MoogLedTint::Orange: faceColour = juce::Colour(0xffd95b16); break;
+            case MoogLedTint::Amber:
+            default: faceColour = juce::Colour(0xffd99a16); break;
+            }
+        }
+
+        auto bezel = bounds.reduced(0.5f);
+        const float corner = juce::jmax(1.0f, juce::jmin(bezel.getWidth(), bezel.getHeight()) * 0.16f);
+        g.setColour(juce::Colours::black.withAlpha(0.9f));
+        g.fillRoundedRectangle(bezel, corner);
+
+        auto key = bezel.reduced(juce::jmax(1.0f, bezel.getWidth() * (getToggleState() ? 0.19f : 0.1f)));
+        faceColour = getToggleState() ? faceColour.darker(0.45f) : faceColour.brighter(isHighlighted ? 0.15f : 0.0f);
+        g.setColour(faceColour);
+        g.fillRoundedRectangle(key, juce::jmax(0.8f, corner * 0.7f));
+
+        if (getToggleState())
+        {
+            auto indicator = key.reduced(key.getWidth() * 0.3f, key.getHeight() * 0.3f);
+            g.setColour(juce::Colours::white.withAlpha(0.95f));
+            g.fillEllipse(indicator);
+        }
+    }
 
     void paintMoogSquareButton(juce::Graphics& g, juce::Rectangle<float> bounds,
         bool isHighlighted, bool isDown)

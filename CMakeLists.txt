@@ -35,6 +35,7 @@ target_sources(SineWave PRIVATE
     src/wrapper/VcvWrapper.cpp
     src/modules/bogaudio/Additator.cpp
     src/modules/bogaudio/FMOp.cpp
+    src/modules/bogaudio/Sine.cpp
     src/modules/bogaudio/dsp/math.cpp
     src/modules/bogaudio/dsp/oscillator.cpp
     src/modules/bogaudio/dsp/signal.cpp

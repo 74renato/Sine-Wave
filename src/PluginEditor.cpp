@@ -5,6 +5,7 @@ SineWaveAudioProcessorEditor::SineWaveAudioProcessorEditor(SineWaveAudioProcesso
 {
     addAndMakeVisible(addPanel);
     addAndMakeVisible(fmGui.panel);
+    addAndMakeVisible(sineGui.panel);
 
     freqKnob.getSlider().setRange(-3.0, 6.0, 0.01);
     partialsKnob.getSlider().setRange(1.0, 100.0, 1.0);
@@ -18,21 +19,19 @@ SineWaveAudioProcessorEditor::SineWaveAudioProcessorEditor(SineWaveAudioProcesso
     filterKnob.getSlider().setRange(0.1, 1.9, 0.001);
     gainKnob.getSlider().setRange(0.0, 1.0, 0.001);
 
-    // Tutti i controlli Additator in UN unico pannello
-    addPanel.addControl(freqKnob);
-    addPanel.addControl(partialsKnob);
-    addPanel.addControl(fineKnob);
-    addPanel.addControl(widthKnob);
-    addPanel.addControl(oskKnob);
-    addPanel.addControl(eskKnob);
-    addPanel.addControl(ampKnob);
-    addPanel.addControl(decayKnob);
-    addPanel.addControl(balanceKnob);
-    addPanel.addControl(filterKnob);
-    addPanel.addControl(gainKnob);
-    addPanel.addControl(phaseSwitch);
-    addPanel.addControl(sinLed);
-    addPanel.addControl(cosLed);
+    addPanel.addKnobAt(freqKnob, 40.0f, 45.0f, 68.0f);
+    addPanel.addKnobAt(partialsKnob, 165.0f, 60.0f, 38.0f);
+    addPanel.addKnobAt(fineKnob, 30.0f, 160.0f, 16.0f);
+    addPanel.addKnobAt(widthKnob, 79.0f, 155.0f, 26.0f);
+    addPanel.addKnobAt(oskKnob, 132.0f, 155.0f, 26.0f);
+    addPanel.addKnobAt(eskKnob, 184.0f, 155.0f, 26.0f);
+    addPanel.addKnobAt(ampKnob, 25.0f, 218.0f, 26.0f);
+    addPanel.addKnobAt(decayKnob, 79.0f, 218.0f, 26.0f);
+    addPanel.addKnobAt(balanceKnob, 132.0f, 218.0f, 26.0f);
+    addPanel.addKnobAt(filterKnob, 184.0f, 218.0f, 26.0f);
+    addPanel.addControlAt(phaseSwitch, 194.0f, 299.0f, 9.0f, 9.0f);
+    addPanel.addControlAt(sinLed, 185.0f, 272.0f, 16.0f, 16.0f);
+    addPanel.addControlAt(cosLed, 185.0f, 287.0f, 16.0f, 16.0f);
 
     sinLed.setClickToToggle(false);
     cosLed.setClickToToggle(false);
@@ -54,20 +53,20 @@ SineWaveAudioProcessorEditor::SineWaveAudioProcessorEditor(SineWaveAudioProcesso
         [this](float v)
         {
             const bool cosine = v >= 0.5f;
-            phaseSwitch.setPosition(cosine ? 0 : 1, juce::dontSendNotification);
+            phaseSwitch.setToggleState(cosine, juce::dontSendNotification);
             sinLed.setLit(!cosine);
             cosLed.setLit(cosine);
         },
         nullptr);
     phaseAttachment->sendInitialUpdate();
-    phaseSwitch.onStateChange = [this](int pos)
+    phaseSwitch.onClick = [this]
     {
         if (phaseAttachment != nullptr)
-            phaseAttachment->setValueAsCompleteGesture(pos == 1 ? 0.0f : 1.0f);
+            phaseAttachment->setValueAsCompleteGesture(phaseSwitch.getToggleState() ? 1.0f : 0.0f);
     };
 
     applyBuchlaTheme(*this);
-    setSize(1340, 620);
+    setSize(700, 620);
 }
 
 SineWaveAudioProcessorEditor::~SineWaveAudioProcessorEditor() {}
@@ -82,14 +81,23 @@ void SineWaveAudioProcessorEditor::paint(juce::Graphics& g)
     g.drawText("SINE-WAVE", 18, 8, 300, 28, juce::Justification::centredLeft, false);
     g.setColour(juce::Colour(0xff8a857c));
     g.setFont(juce::FontOptions(12.0f));
-    g.drawText("BOGAUDIO ADDITATOR + FM-OP", 0, 8, getWidth() - 18, 28, juce::Justification::centredRight, false);
+    g.drawText("BOGAUDIO ADDITATOR + FM-OP + SINE", 0, 8, getWidth() - 18, 28, juce::Justification::centredRight, false);
 }
 
 void SineWaveAudioProcessorEditor::resized()
 {
     auto area = getLocalBounds().reduced(14);
     area.removeFromTop(34);
-    int w = area.getWidth() / 2;
-    addPanel.setBounds(area.removeFromLeft(w).reduced(4));
-    fmGui.panel.setBounds(area.reduced(4));
+    const float scale = area.getHeight() / RackModulePanel::rackModuleHeight;
+    const int gap = juce::roundToInt(4.0f * scale);
+    const int addWidth = juce::roundToInt(addPanel.getWidthHp() * RackModulePanel::rackWidthPerHp * scale);
+    const int fmWidth = juce::roundToInt(fmGui.panel.getWidthHp() * RackModulePanel::rackWidthPerHp * scale);
+    const int sineWidth = juce::roundToInt(sineGui.panel.getWidthHp() * RackModulePanel::rackWidthPerHp * scale);
+    const int totalWidth = addWidth + fmWidth + sineWidth + gap * 2;
+    int x = area.getX() + (area.getWidth() - totalWidth) / 2;
+    addPanel.setBounds(x, area.getY(), addWidth, area.getHeight());
+    x += addWidth + gap;
+    fmGui.panel.setBounds(x, area.getY(), fmWidth, area.getHeight());
+    x += fmWidth + gap;
+    sineGui.panel.setBounds(x, area.getY(), sineWidth, area.getHeight());
 }

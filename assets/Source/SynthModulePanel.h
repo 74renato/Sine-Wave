@@ -182,8 +182,9 @@ public:
         }
 
         // 4. SERIGRAFIA (MOOG: BIANCO CALDO IN BASSO / BUCHLA: ANTRACITE 0xff1a1918 INTERROTTA IN ALTO)
-        float frameLeft = hasScrews ? 24.0f : 8.0f;
-        float frameRight = bounds.getWidth() - (hasScrews ? 24.0f : 8.0f);
+        float frameInset = hasScrews ? juce::jmin(24.0f, bounds.getWidth() * 0.12f) : 8.0f;
+        float frameLeft = frameInset;
+        float frameRight = bounds.getWidth() - frameInset;
         float frameTop = hasScrews ? 18.0f : 8.0f;
         float frameBottom = bounds.getHeight() - (hasScrews ? 18.0f : 8.0f);
 
