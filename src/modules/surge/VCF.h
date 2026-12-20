@@ -159,12 +159,14 @@ struct VCF : public modules::XTModule, sst::rackhelpers::module_connector::Neigh
 
     std::optional<std::vector<labeledStereoPort_t>> getPrimaryInputs() override
     {
-        return {{std::make_pair("Input", std::make_pair(INPUT_L, INPUT_R))}};
+        return std::vector<labeledStereoPort_t>{
+            std::make_pair("Input", std::make_pair(INPUT_L, INPUT_R))};
     }
 
     std::optional<std::vector<labeledStereoPort_t>> getPrimaryOutputs() override
     {
-        return {{std::make_pair("Output", std::make_pair(OUTPUT_L, OUTPUT_R))}};
+        return std::vector<labeledStereoPort_t>{
+            std::make_pair("Output", std::make_pair(OUTPUT_L, OUTPUT_R))};
     }
 
     std::string getName() override { return "VCF"; }
@@ -410,7 +412,13 @@ struct VCF : public modules::XTModule, sst::rackhelpers::module_connector::Neigh
                 {
                     for (int f = 0; f < sst::filters::n_cm_coeffs; ++f)
                     {
+#if defined(_MSC_VER)
+                        alignas(16) float coefficientLanes[4];
+                        _mm_store_ps(coefficientLanes, qfus[qf].C[f]);
+                        coefMaker[pv].C[f] = coefficientLanes[qp];
+#else
                         coefMaker[pv].C[f] = qfus[qf].C[f][qp];
+#endif
                     }
                     auto fvoct = modulationAssistant.values[FREQUENCY - FREQUENCY][pv];
                     auto fmidi = (fvoct + 5) * 12;
