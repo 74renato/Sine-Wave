@@ -218,3 +218,8 @@ void VCOBase::processChannel(const ProcessArgs& args, int c) {
 }
 
 
+void VCOBaseModuleWidget::contextMenu(Menu* menu) {
+	auto m = dynamic_cast<VCOBase*>(module);
+	assert(m);
+	menu->addChild(new BoolOptionMenuItem("DC offset correction", [m]() { return &m->_dcCorrection; }));
+}

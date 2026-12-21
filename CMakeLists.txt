@@ -68,6 +68,29 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(SSTBasicBlocks SSTFilters)
 
+# Sorgenti VCV originali, non modificati. I namespace sono rinominati per non
+# collidere con i moduli non ancora migrati.
+set(BOG src/original/bogaudio/src)
+include(src/original/moduli.cmake)   # generato da tools/aggiungi_modulo.sh
+file(GLOB_RECURSE VCV_DSP_SOURCES CONFIGURE_DEPENDS ${BOG}/dsp/*.cpp)
+add_library(vcv_original STATIC
+    src/vcvhost/VcvHost.cpp
+    ${BOG}/module.cpp
+    ${BOG}/widgets.cpp
+    ${BOG}/menu.cpp
+    ${BOG}/utils.cpp
+    ${BOG}/rack_overrides.cpp
+    ${BOG}/param_quantities.cpp
+    ${VCV_MODULE_SOURCES}
+    ${VCV_DSP_SOURCES}
+)
+target_include_directories(vcv_original PRIVATE src/vcvhost ${BOG} ${BOG}/dsp ${BOG}/../lib
+    ${JANSSON_SOURCE_DIR}/src ${JANSSON_BINARY_DIR}/include)
+target_compile_definitions(vcv_original PRIVATE rack=rack_vcv bogaudio=bogaudio_vcv _USE_MATH_DEFINES)
+target_compile_options(vcv_original PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8 /Zc:__cplusplus>)
+set_target_properties(vcv_original PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_link_libraries(vcv_original PUBLIC jansson)
+
 juce_add_plugin(SineWave
     COMPANY_NAME "G74Renato"
     IS_SYNTH TRUE
@@ -88,22 +111,6 @@ target_sources(SineWave PRIVATE
     src/PluginProcessor.cpp
     src/PluginEditor.cpp
     src/wrapper/VcvWrapper.cpp
-    src/modules/bogaudio/module.cpp
-    src/modules/bogaudio/param_quantities.cpp
-    src/modules/bogaudio/vco_base.cpp
-    src/modules/bogaudio/Additator.cpp
-    src/modules/bogaudio/FMOp.cpp
-    src/modules/bogaudio/Sine.cpp
-    src/modules/bogaudio/dsp/math.cpp
-    src/modules/bogaudio/dsp/noise.cpp
-    src/modules/bogaudio/dsp/oscillator.cpp
-    src/modules/bogaudio/dsp/signal.cpp
-    src/modules/bogaudio/dsp/table.cpp
-    src/modules/bogaudio/dsp/analyzer.cpp
-    src/modules/bogaudio/dsp/envelope.cpp
-    src/modules/bogaudio/dsp/filters/experiments.cpp
-    src/modules/bogaudio/dsp/filters/filter.cpp
-    src/modules/bogaudio/dsp/filters/resample.cpp
     ${sstplugininfra_SOURCE_DIR}/src/cpufeatures.cpp
 )
 
@@ -117,9 +124,6 @@ target_include_directories(SineWave PRIVATE
     src
     src/wrapper
     src/modules/surge
-    src/modules/bogaudio
-    src/modules/bogaudio/dsp
-    src/modules/bogaudio/lib
 )
 
 target_link_libraries(SineWave PRIVATE
@@ -128,6 +132,7 @@ target_link_libraries(SineWave PRIVATE
     juce::juce_recommended_config_flags
     juce::juce_recommended_lto_flags
     juce::juce_recommended_warning_flags
+    vcv_original
     jansson
     sst-basic-blocks
     sst-filters

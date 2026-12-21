@@ -63,6 +63,8 @@ public:
     }
     ~BuchlaKnob() override { slider.setLookAndFeel(nullptr); }
     juce::Slider& getSlider() { return slider; }
+    // Sposta solo l'etichetta (unita' Rack), per non finire sotto un pulsante originale
+    void setLabelOffset(float x) { labelOffset = x; resized(); }
     void setRackLayoutScale(float scale)
     {
         rackLayoutScale = scale;
@@ -76,8 +78,9 @@ public:
             int labelHeight = juce::roundToInt(20.0f * rackLayoutScale);
             int side = juce::jmin(b.getWidth(), b.getHeight() - labelHeight);
             slider.setBounds(b.removeFromTop(side).withSizeKeepingCentre(side, side));
-            label.setBounds(b.removeFromTop(labelHeight));
-            label.setFont(juce::FontOptions(9.0f * rackLayoutScale, juce::Font::bold));
+            label.setBounds(b.removeFromTop(labelHeight)
+                                .translated(juce::roundToInt(labelOffset * rackLayoutScale), 0));
+            label.setFont(juce::FontOptions((labelOffset != 0.0f ? 7.5f : 9.0f) * rackLayoutScale, juce::Font::bold));
         }
         else
         {
@@ -91,6 +94,7 @@ private:
     juce::Slider slider;
     juce::Label label;
     float rackLayoutScale = 0.0f;
+    float labelOffset = 0.0f;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(BuchlaKnob)
 };
 

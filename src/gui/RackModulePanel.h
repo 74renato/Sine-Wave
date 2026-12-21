@@ -27,13 +27,15 @@ public:
         resized();
     }
 
-    void addKnobAt(BuchlaKnob& knob, float centerX, float centerY)
+    void addKnobAt(BuchlaKnob& knob, float centerX, float centerY,
+                   float diameter = rackKnobDiameter)
     {
         SynthModulePanel::addControl(knob);
+        // larghezza minima per l'etichetta: il diametro resta quello richiesto
+        const float width = juce::jmax(diameter, 40.0f);
         controls.push_back({
-            &knob, centerX - rackKnobDiameter * 0.5f,
-            centerY - rackKnobDiameter * 0.5f,
-            rackKnobDiameter, rackKnobDiameter + 20.0f, true
+            &knob, centerX - width * 0.5f, centerY - diameter * 0.5f,
+            width, diameter + 20.0f, true
         });
         resized();
     }

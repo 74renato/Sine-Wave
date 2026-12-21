@@ -1,10 +1,8 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <cstdint>
-#include "Additator.hpp"
-#include "FmOpBridge.h"
 #include "MixerBridge.h"
-#include "SineBridge.h"
+#include "ModuleRack.h"
 #include "VcfBridge.h"
 
 class SineWaveAudioProcessor : public juce::AudioProcessor {
@@ -35,14 +33,11 @@ public:
     void setStateInformation(const void* data, int sizeInBytes) override;
 
     juce::AudioProcessorValueTreeState apvts;
+    ModuleRack modules;
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
     
-    // Istanza del modulo VCV Bogaudio Additator
-    bogaudio::Additator additator;
-    FmOpBridge fmop;
-    SineBridge sine;
     MixerBridge mixer;
     VcfBridge vcf;
     float currentPitchVoltage = 0.0f;

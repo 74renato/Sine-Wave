@@ -93,5 +93,8 @@ struct VCOBase : BGModule {
 	void processChannel(const ProcessArgs& args, int c) override;
 };
 
-} // namespace bogaudio
+struct VCOBaseModuleWidget : BGModuleWidget {
+	void contextMenu(Menu* menu) override;
+};
 
+} // namespace bogaudio

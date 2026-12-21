@@ -5,8 +5,8 @@
 - Match the original module's Rack width in HP and preserve the Rack panel
   aspect ratio (15 px per HP by 380 px high at the reference scale).
 - Use `RackModulePanel`; preserve original control centers, order, types, and
-  labels. Standardize every rotary knob to a 26 Rack-unit diameter, scaled with
-  the panel, so the knob-to-panel proportion is consistent.
+  labels. Every knob and button keeps the size of the original VCV widget,
+  read from the upstream ModuleWidget and scaled with the panel.
 - Keep the controls symmetrically spaced relative to the printed frame where
   the original layout allows it; preserve asymmetric positions that are part of
   the original module design.
