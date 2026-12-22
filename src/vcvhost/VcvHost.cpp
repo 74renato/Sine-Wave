@@ -57,6 +57,11 @@ public:
     int widthHp() const override { return (int) (widget->box.size.x / RACK_GRID_WIDTH); }
     const std::vector<Control>& controls() const override { return list; }
     const std::vector<Lamp>& lamps() const override { return lampList; }
+    std::vector<std::string> outputNames() const override {
+        auto names = module->outputNames;
+        names.resize(module->outputs.size());
+        return names;
+    }
     float light(int id) const override { return module->lights[id].value; }
     std::vector<std::string> inputNames() const override {
         auto names = module->inputNames;

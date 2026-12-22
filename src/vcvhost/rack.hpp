@@ -123,7 +123,11 @@ struct Module {
         if ((int) inputNames.size() <= id) inputNames.resize(id + 1);
         inputNames[id] = name;
     }
-    void configOutput(int, std::string = "") {}
+    std::vector<std::string> outputNames;
+    void configOutput(int id, std::string name = "") {
+        if ((int) outputNames.size() <= id) outputNames.resize(id + 1);
+        outputNames[id] = name;
+    }
     void configLight(int, std::string = "") {}
     bool isBypassed() { return false; }
     virtual ~Module() = default;

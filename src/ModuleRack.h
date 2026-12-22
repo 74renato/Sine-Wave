@@ -50,6 +50,31 @@ public:
         }
     }
 
+    struct PatchPoint { juce::String module; juce::String name; bool output; int index; };
+
+    // Tutti i punti patch originali: voci per la matrice (non collegate)
+    std::vector<PatchPoint> patchPoints() const
+    {
+        std::vector<PatchPoint> points;
+        for (const auto& s : slots)
+        {
+            const auto in = s->module->inputNames(), out = s->module->outputNames();
+            for (size_t i = 0; i < in.size(); ++i)  points.push_back({ s->info.title, in[i], false, (int) i });
+            for (size_t i = 0; i < out.size(); ++i) points.push_back({ s->info.title, out[i], true, (int) i });
+        }
+        const char* mixerIn[] = { "OSC 1 L", "OSC 1 R", "OSC 2 L", "OSC 2 R", "OSC 3 L", "OSC 3 R" };
+        for (int i = 0; i < 6; ++i) points.push_back({ "MIXER", mixerIn[i], false, i });
+        for (int i = 0; i < 4; ++i) points.push_back({ "MIXER", "Modulator " + juce::String(i + 1), false, 6 + i });
+        points.push_back({ "MIXER", "Left", true, 0 });
+        points.push_back({ "MIXER", "Right", true, 1 });
+        points.push_back({ "FILTER", "Left", false, 0 });
+        points.push_back({ "FILTER", "Right", false, 1 });
+        for (int i = 0; i < 4; ++i) points.push_back({ "FILTER", "Modulator " + juce::String(i + 1), false, 2 + i });
+        points.push_back({ "FILTER", "Left", true, 0 });
+        points.push_back({ "FILTER", "Right", true, 1 });
+        return points;
+    }
+
     int size() const { return (int) slots.size(); }
     const ModuleInfo& info(int i) const { return slots[(size_t) i]->info; }
     vcvhost::Module& module(int i) { return *slots[(size_t) i]->module; }

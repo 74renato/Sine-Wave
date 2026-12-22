@@ -1,33 +1,33 @@
 #pragma once
 
 #include <JuceHeader.h>
-#include "gui/BuchlaGui.h"
-#include "gui/RackModulePanel.h"
+#include "gui/RackView.h"
 #include "SynthOnOffButton.h"
 #include "ModuleRack.h"
 
-// Pannello costruito con posizioni e dimensioni del ModuleWidget originale.
-class ModuleGui : private juce::Timer
+// Grafica Buchla del progetto; controlli, LED ed etichette alle posizioni del modulo originale.
+class ModuleGui : public RackView, private juce::Timer
 {
 public:
-    RackModulePanel panel;
-
     ModuleGui(juce::AudioProcessorValueTreeState& apvts, ModuleRack& rack, int index)
-        : panel(rack.info(index).title, rack.module(index).widthHp()), module(rack.module(index))
+        : RackView(rack.module(index).widthHp(), rack.info(index).panel), module(rack.module(index))
     {
         const auto& info = rack.info(index);
         for (const auto& c : module.controls())
         {
-            auto* parameter = apvts.getParameter(ModuleRack::paramId(info, c.paramId));
+            const auto id = ModuleRack::paramId(info, c.paramId);
+            auto* parameter = apvts.getParameter(id);
             if (c.button)
             {
                 auto* button = buttons.add(new SynthOnOffButton("", "", SynthOnOffButton::ButtonSize::Small,
                                                                 SynthTheme::Buchla, BuchlaSwitchColor::Orange));
                 button->setTooltip(c.name);
-                panel.addControlAt(*button, c.x, c.y, c.width, c.height);
+                addAndMakeVisible(button);
+                place(*button, c.x, c.y, c.width, c.height, 1);
                 const float low = c.minValue, high = c.maxValue;
-                auto* link = links.add(new juce::ParameterAttachment(
-                    *parameter, [button, low](float v) { button->setToggleState(v > low, juce::dontSendNotification); }));
+                auto* link = links.add(new juce::ParameterAttachment(*parameter, [button, low](float v) {
+                    button->setToggleState(v > low, juce::dontSendNotification);
+                }));
                 link->sendInitialUpdate();
                 button->onClick = [link, parameter, low, high] {
                     const float v = parameter->convertFrom0to1(parameter->getValue());
@@ -36,28 +36,25 @@ public:
             }
             else
             {
-                const auto label = c.paramId < (int) info.labels.size()
-                                       ? juce::String(info.labels[(size_t) c.paramId])
-                                       : juce::String(c.name).toUpperCase();
-                const bool named = c.paramId < (int) info.labels.size();
-                auto* knob = knobs.add(new BuchlaKnob(label, role(named ? label : juce::String(c.name).toUpperCase())));
-                panel.addKnobAt(*knob, c.x + c.width * 0.5f, c.y + c.height * 0.5f, c.width);
-                for (const auto& other : module.controls())
-                    if (other.button && other.y >= c.y + c.height && other.y < c.y + c.height + 20.0f
-                        && other.x > c.x && other.x < c.x + c.width + 10.0f)
-                        knob->setLabelOffset(-8.0f);
-                sliders.add(new juce::AudioProcessorValueTreeState::SliderAttachment(
-                    apvts, ModuleRack::paramId(info, c.paramId), knob->getSlider()));
+                const auto name = c.paramId < (int) info.labels.size() && info.labels[(size_t) c.paramId][0]
+                                      ? juce::String(info.labels[(size_t) c.paramId])
+                                      : juce::String(c.name).toUpperCase();
+                auto* knob = knobs.add(new RackKnob(role(name)));
+                knob->setTooltip(c.name);
+                addAndMakeVisible(knob);
+                placeKnob(*knob, c.x, c.y, c.width);
+                sliders.add(new juce::AudioProcessorValueTreeState::SliderAttachment(apvts, id, *knob));
             }
         }
         for (const auto& l : module.lamps())
         {
             auto* led = leds.add(new Led());
-            panel.addControlAt(*led, l.x, l.y, l.size, l.size);
+            addAndMakeVisible(led);
+            place(*led, l.x, l.y, l.size, l.size, 4);
         }
-        panel.setPopupMenuHandler([this] {
-            build(module.menu()).showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&panel));
-        });
+        onContextMenu = [this] {
+            build(module.menu()).showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this));
+        };
         if (! leds.isEmpty())
             startTimerHz(30);
     }
@@ -68,8 +65,11 @@ private:
         float level = 0.0f;
         void paint(juce::Graphics& g) override
         {
-            g.setColour(juce::Colour(0xff24331f).interpolatedWith(juce::Colour(0xff55ff55), level));
-            g.fillEllipse(getLocalBounds().toFloat());
+            auto b = getLocalBounds().toFloat().reduced(1.0f);
+            g.setColour(juce::Colour(0xff1a1918));
+            g.fillEllipse(b.expanded(1.0f));
+            g.setColour(juce::Colour(0xff3a2a22).interpolatedWith(juce::Colour(0xffff7a2e), level));
+            g.fillEllipse(b);
         }
     };
 
@@ -107,7 +107,7 @@ private:
     }
 
     vcvhost::Module& module;
-    juce::OwnedArray<BuchlaKnob> knobs;
+    juce::OwnedArray<RackKnob> knobs;
     juce::OwnedArray<SynthOnOffButton> buttons;
     juce::OwnedArray<Led> leds;
     juce::OwnedArray<juce::AudioProcessorValueTreeState::SliderAttachment> sliders;

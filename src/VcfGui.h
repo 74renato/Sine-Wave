@@ -1,10 +1,9 @@
 #pragma once
-
+// Mixer e Filter con le coordinate (mm) dei widget originali Surge XT.
 #include <JuceHeader.h>
 #include <cmath>
 #include "VcfBridge.h"
-#include "gui/BuchlaGui.h"
-#include "gui/RackModulePanel.h"
+#include "gui/RackView.h"
 
 class VcfResponseDisplay : public juce::Component, private juce::Timer
 {
@@ -151,49 +150,127 @@ private:
     }
 };
 
-struct VcfGui
+// Posizioni (mm) dei widget originali Surge XT, grafica Buchla del progetto.
+class SurgeView : public RackView
 {
-    using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
-
-    RackModulePanel panel{ "FILTER", 12 };
-    VcfResponseDisplay responseDisplay;
-    BuchlaKnob frequency{ "FREQUENCY", BuchlaKnobRole::Frequency };
-    BuchlaKnob resonance{ "RES", BuchlaKnobRole::Filter };
-    BuchlaKnob mix{ "MIX", BuchlaKnobRole::Balance };
-    BuchlaKnob drive{ "DRIVE", BuchlaKnobRole::Level };
-    BuchlaKnob gain{ "GAIN", BuchlaKnobRole::Level };
-    std::array<std::unique_ptr<SliderAttachment>, 5> attachments;
-
-    explicit VcfGui(juce::AudioProcessorValueTreeState& apvts)
-        : responseDisplay(apvts)
+public:
+    SurgeView(juce::AudioProcessorValueTreeState& state, const juce::String& t)
+        : RackView(12, ""), apvts(state)
     {
-        frequency.getSlider().setRange(-4.0, 6.0, 0.001);
-        resonance.getSlider().setRange(0.0, 1.0, 0.001);
-        drive.getSlider().setRange(0.0, 2.0, 0.001);
-        mix.getSlider().setRange(0.0, 1.0, 0.001);
-        gain.getSlider().setRange(0.0, 2.0, 0.001);
+        title = t;
+        paintLabels = [this](juce::Graphics& g) { text(g, title, 30.48f, 6.3f, 60.0f, 13.5f); };
+    }
 
-        panel.addControlAt(responseDisplay, 14.7f, 27.6f, 150.8f, 106.4f);
-        panel.addKnobAt(frequency, 48.7f, 186.3f);
-        panel.addKnobAt(resonance, 110.8f, 209.8f);
-        panel.addKnobAt(mix, 152.2f, 209.8f);
-        panel.addKnobAt(drive, 69.4f, 162.6f);
-        panel.addKnobAt(gain, 152.2f, 162.6f);
+protected:
+    static constexpr float mm = 75.0f / 25.4f;
+    static float column(int k) { return 9.48f + 14.0f * (float) k; }
 
-        constexpr std::array<const char*, 5> ids{{
-            "VCF_FREQUENCY", "VCF_RESONANCE", "VCF_MIX", "VCF_IN_GAIN", "VCF_OUT_GAIN"
-        }};
-        std::array<juce::Slider*, 5> sliders{{
-            &frequency.getSlider(), &resonance.getSlider(), &mix.getSlider(),
-            &drive.getSlider(), &gain.getSlider()
-        }};
-        for (size_t i = 0; i < attachments.size(); ++i)
-            attachments[i] = std::make_unique<SliderAttachment>(apvts, ids[i], *sliders[i]);
+    void knob(const char* id, BuchlaKnobRole role, int size, float xmm, float ymm)
+    {
+        const float d = (float) size * mm;
+        auto* k = knobs.add(new RackKnob(role));
+        addAndMakeVisible(k);
+        placeKnob(*k, xmm * mm - d * 0.5f, ymm * mm - d * 0.5f, d);
+        sliders.add(new juce::AudioProcessorValueTreeState::SliderAttachment(apvts, id, *k));
+    }
 
-        panel.setPopupMenuHandler([this, &apvts] { showOptionsMenu(apvts); });
+    static void text(juce::Graphics& g, const juce::String& s, float xmm, float baselinemm, float wmm,
+                     float height = 9.0f, juce::Colour colour = juce::Colour(0xff1a1918))
+    {
+        g.setColour(colour);
+        g.setFont(juce::FontOptions(height, juce::Font::bold));
+        g.drawText(s, juce::Rectangle<float>((xmm - wmm * 0.5f) * mm, baselinemm * mm - height, wmm * mm, height + 1.0f),
+                   juce::Justification::centredBottom, false);
+    }
+
+    juce::AudioProcessorValueTreeState& apvts;
+    juce::String title;
+    juce::OwnedArray<RackKnob> knobs;
+    juce::OwnedArray<juce::AudioProcessorValueTreeState::SliderAttachment> sliders;
+};
+
+class MixerView : public SurgeView
+{
+public:
+    explicit MixerView(juce::AudioProcessorValueTreeState& state) : SurgeView(state, "MIXER")
+    {
+        const char* ids[] = { "MIX_ADD_GAIN", "MIX_FMOP_GAIN", "MIX_SINE_GAIN", "MIX_NOISE_GAIN",
+                              "MIX_RM_1X2_GAIN", "MIX_RM_2X3_GAIN", "MIX_NOISE_COLOR", "GAIN" };
+        const BuchlaKnobRole roles[] = { BuchlaKnobRole::Level, BuchlaKnobRole::Level, BuchlaKnobRole::Level,
+                                         BuchlaKnobRole::HarmonicShape, BuchlaKnobRole::Modulation,
+                                         BuchlaKnobRole::Modulation, BuchlaKnobRole::Filter, BuchlaKnobRole::Level };
+        for (int i = 0; i < 8; ++i)
+            knob(ids[i], roles[i], 9, column(i % 4), i < 4 ? 38.5f : 56.5f);
+
+        for (int i = 0; i < 6; ++i)
+            for (int solo = 0; solo < 2; ++solo)
+            {
+                auto* b = buttons.add(new SynthOnOffButton(solo ? "S" : "M", "", SynthOnOffButton::ButtonSize::Small,
+                                                           SynthTheme::Buchla,
+                                                           solo ? BuchlaSwitchColor::Orange : BuchlaSwitchColor::Charcoal));
+                addAndMakeVisible(b);
+                place(*b, (lcdX + (float) i * lcdDx + 0.9f) * mm, (9.6f + (float) (solo + 1) * 3.98f - 0.6f) * mm,
+                      (lcdDx - 1.8f) * mm, 3.4f * mm, 1);
+                links.add(new juce::AudioProcessorValueTreeState::ButtonAttachment(
+                    apvts, juce::String(solo ? "MIX_SOLO_" : "MIX_MUTE_") + juce::String(i + 1), *b));
+            }
+
+        const char* lcd[] = { "IN 1", "IN 2", "IN 3", "N", "1X2", "2x3" };
+        const char* names[] = { "IN 1", "IN 2", "IN 3", "NOISE", "RM 1x2", "RM 2x3", "COLOR", "GAIN" };
+        auto previous = paintLabels;
+        paintLabels = [=](juce::Graphics& g) {
+            previous(g);
+            g.setColour(juce::Colour(0xff0a0a0a));
+            g.fillRoundedRectangle(4.09f * mm, 8.6f * mm, 52.8f * mm, 21.9f * mm, 3.0f);
+            for (int i = 0; i < 6; ++i)
+                text(g, lcd[i], lcdX + ((float) i + 0.5f) * lcdDx, 12.6f, lcdDx, 8.0f, juce::Colour(0xffd8d5ce));
+            for (int i = 0; i < 8; ++i)
+                text(g, names[i], column(i % 4), (i < 4 ? 38.5f : 56.5f) + 8.573f, 14.0f);
+        };
     }
 
 private:
+    static constexpr float lcdX = 5.09f, lcdDx = 8.46f;
+    juce::OwnedArray<SynthOnOffButton> buttons;
+    juce::OwnedArray<juce::AudioProcessorValueTreeState::ButtonAttachment> links;
+};
+
+class FilterView : public SurgeView
+{
+public:
+    explicit FilterView(juce::AudioProcessorValueTreeState& state) : SurgeView(state, "FILTER"), display(state)
+    {
+        addAndMakeVisible(display);
+        place(display, 4.98f * mm, 9.35f * mm, 51.0f * mm, 31.0f * mm, 1);
+        knob("VCF_FREQUENCY", BuchlaKnobRole::Frequency, 16, 16.48f, 63.0f);
+        knob("VCF_RESONANCE", BuchlaKnobRole::Filter, 9, column(2), 55.0f);
+        knob("VCF_MIX", BuchlaKnobRole::Balance, 9, column(3), 55.0f);
+        knob("VCF_IN_GAIN", BuchlaKnobRole::Level, 9, column(2), 71.0f);
+        knob("VCF_OUT_GAIN", BuchlaKnobRole::Level, 9, column(3), 71.0f);
+        onContextMenu = [this] { showOptionsMenu(apvts); };
+
+        auto previous = paintLabels;
+        paintLabels = [=](juce::Graphics& g) {
+            previous(g);
+            text(g, "FREQUENCY", 16.48f, 76.0f, 28.0f);
+            text(g, "RES", column(2), 63.573f, 14.0f);
+            text(g, "MIX", column(3), 63.573f, 14.0f);
+            text(g, "DRIVE", column(2), 79.573f, 14.0f);
+            text(g, "GAIN", column(3), 79.573f, 14.0f);
+        };
+    }
+
+    // modello e sottotipo si scelgono anche cliccando sul display, come nell'originale
+    void mouseDown(const juce::MouseEvent& e) override
+    {
+        const auto area = juce::Rectangle<float>(4.98f * mm, 9.35f * mm, 51.0f * mm, 35.5f * mm);
+        if (e.mods.isPopupMenu() || area.contains(e.position))
+            showOptionsMenu(apvts);
+    }
+
+private:
+    VcfResponseDisplay display;
+
     void showOptionsMenu(juce::AudioProcessorValueTreeState& apvts)
     {
         juce::PopupMenu menu;
@@ -218,7 +295,7 @@ private:
         const int modelCount = names.size();
         const int subtypeCount = static_cast<int>(subtypeOptions.size());
         menu.showMenuAsync(
-            juce::PopupMenu::Options().withTargetComponent(&panel),
+            juce::PopupMenu::Options().withTargetComponent(this),
             [state = &apvts, modelCount, subtypeCount](int result)
             {
                 if (result >= 1 && result <= modelCount)

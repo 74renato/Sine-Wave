@@ -19,6 +19,8 @@ git -C "$BOG" checkout -q $COMMIT
 cp -r src/original "${TMPDIR:-/tmp}/original.bak.$$"
 cp src/Moduli.h src/vcvhost/Registry*.inc "${TMPDIR:-/tmp}/original.bak.$$/" 2>/dev/null || true
 
+command -v rsvg-convert >/dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq librsvg2-bin; }
+
 python3 - "$BOG" "$1" "$AUDIO" <<'PY'
 import os, re, shutil, sys
 bog, name = sys.argv[1], sys.argv[2]
@@ -76,10 +78,33 @@ for name_, title, prefix, ids, labels, audio in rows:
     for i, (symbol, slug) in enumerate(models):
         entries.append(f'    if (slug == "{slug}") return std::make_unique<Host>({symbol});')
         suffix = '' if i == 0 else f'_{i + 1}'
-        infos.append(f'        {{ "{slug}", "{title}{suffix}", "{prefix}{suffix}", {q(ids)}, {q(labels)}, {"true" if audio == "1" else "false"} }},')
+        infos.append(f'        {{ "{slug}", "{title}{suffix}", "{prefix}{suffix}", {q(ids)}, {q(labels)}, {"true" if audio == "1" else "false"}, "labels_{name_}_png" }},')
 
 def write(path, text):
     open(path, 'w').write(text)
+ # etichette e scale originali del modulo, senza sfondo, bordi, prese e marchio
+import subprocess, xml.etree.ElementTree as ET
+ET.register_namespace('', 'http://www.w3.org/2000/svg')
+ET.register_namespace('xlink', 'http://www.w3.org/1999/xlink')
+panels = 'assets/panels'
+os.makedirs(panels, exist_ok=True)
+for old in os.listdir(panels): os.remove(f'{panels}/{old}')
+DROP = {'module-background', 'module-border-inner', 'module-border-middle', 'module-border-outer',
+        'background-fill', 'output-background', 'input-background', 'input-background-filler', 'brand'}
+def classes(e): return set(e.get('class', '').split())
+def has_jack_label(e): return any(classes(x) & {'input-label', 'output-label'} for x in e.iter())
+def label_art(svg, out):
+    tree = ET.parse(f'{bog}/res/{svg}.svg'); root = tree.getroot()
+    for child in list(root):
+        if classes(child) & DROP or (child.tag.endswith('}g') and has_jack_label(child)):
+            root.remove(child)
+    tmp = f'{panels}/_tmp.svg'; tree.write(tmp)
+    subprocess.run(['rsvg-convert', '-z', '4', tmp, '-o', f'{panels}/labels_{out}.png'], check=True)
+    os.remove(tmp)
+for r in rows:
+    code = open(f'{src}/{r[0]}.cpp', encoding='utf-8').read()
+    m = re.search(r'setPanel\(box\.size,\s*"(\w+)"', code)
+    label_art(m.group(1) if m else r[0], r[0])
 write(table, ''.join('|'.join(r) + '\n' for r in rows))
 write('src/original/moduli.cmake', 'set(VCV_MODULE_SOURCES\n' + ''.join(f'    ${{BOG}}/{s}.cpp\n' for s in sources) + ')\n')
 write('src/vcvhost/RegistryIncludes.inc', '\n'.join(includes) + '\n')
@@ -95,6 +120,7 @@ struct ModuleInfo {
     const char* prefix;
     std::vector<const char*> ids, labels;
     bool audio;
+    const char* panel;
 };
 
 inline const std::vector<ModuleInfo>& moduleInfos()
@@ -121,7 +147,7 @@ if ! { cmake -S . -B build -DCMAKE_BUILD_TYPE=Release >/dev/null && cmake --buil
     exit 1
 fi
 
-git add src tools CMakeLists.txt AGENTS.md
+git add src tools assets/panels CMakeLists.txt AGENTS.md assets/Source
 git diff --cached --quiet || git commit -qm "Moduli VCV originali: $1"
 git push
 echo "FATTO: $1 compilato e salvato su GitHub."

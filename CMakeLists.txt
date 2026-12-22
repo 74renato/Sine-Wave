@@ -91,6 +91,11 @@ target_compile_options(vcv_original PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8 /Zc
 set_target_properties(vcv_original PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_link_libraries(vcv_original PUBLIC jansson)
 
+# Etichette originali dei moduli (generate in assets/panels)
+file(GLOB RACK_PNG CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/assets/panels/*.png)
+juce_add_binary_data(rack_assets HEADER_NAME RackAssets.h NAMESPACE RackAssets SOURCES ${RACK_PNG})
+set_target_properties(rack_assets PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 juce_add_plugin(SineWave
     COMPANY_NAME "G74Renato"
     IS_SYNTH TRUE
@@ -133,6 +138,7 @@ target_link_libraries(SineWave PRIVATE
     juce::juce_recommended_lto_flags
     juce::juce_recommended_warning_flags
     vcv_original
+    rack_assets
     jansson
     sst-basic-blocks
     sst-filters

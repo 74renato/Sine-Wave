@@ -35,6 +35,7 @@ public:
     virtual const std::vector<Lamp>& lamps() const = 0;
     virtual float light(int id) const = 0;
     virtual std::vector<std::string> inputNames() const = 0;
+    virtual std::vector<std::string> outputNames() const = 0;
     virtual void setSampleRate(float sampleRate) = 0;
     virtual void setParam(int id, float value) = 0;
     virtual void setInput(int id, float volts, bool connected) = 0;

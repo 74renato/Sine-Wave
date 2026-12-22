@@ -37,6 +37,9 @@ public:
 
     SynthTheme getTheme() const noexcept { return currentTheme; }
 
+    // false: niente cornice serigrafata ne' titolo (le etichette stanno su tutto il pannello)
+    void setFrameVisible(bool visible) { frameVisible = visible; repaint(); }
+
     void setSectionTitle(const juce::String& newTitle)
     {
         title = newTitle;
@@ -192,7 +195,7 @@ public:
             juce::jmax(10.0f, frameRight - frameLeft),
             juce::jmax(10.0f, frameBottom - frameTop));
 
-        if (isBuchla)
+        if (isBuchla && frameVisible)
         {
             const auto inkColour = juce::Colour(0xff1a1918);
             const float cornerR = 6.5f;
@@ -242,7 +245,7 @@ public:
                 g.drawRoundedRectangle(silkRect, cornerR, strokeW);
             }
         }
-        else
+        else if (! isBuchla)
         {
             auto silkColour = juce::Colour(0xffe6e1d6);
 
@@ -285,6 +288,7 @@ private:
     juce::String title;
     int columns;
     bool hasScrews;
+    bool frameVisible = true;
     SynthTheme currentTheme = SynthTheme::Moog;
     juce::Image cachedTexture;
     juce::Image cachedScrewCap;
