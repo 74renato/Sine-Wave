@@ -2213,6 +2213,7 @@ b3J0YXRvIGluICREIgo=
 __PATCH__
 git apply --check "$TMP/p.patch"
 git apply "$TMP/p.patch"
+sed -i 's/runs-on: windows-latest/runs-on: windows-2022/' .github/workflows/build-windows.yml
 bash tools/importa_surge.sh
 git add -A src tools assets CMakeLists.txt .github
 git commit -qm "Mixer e Filter originali Surge XT, motore incluso"
