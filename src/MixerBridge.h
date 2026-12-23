@@ -2,105 +2,81 @@
 
 #include <JuceHeader.h>
 #include <array>
-#include "wrapper/RackHelpersCompatibility.hpp"
-#include "modules/surge/Mixer.h"
+#include "vcvhost/VcvHost.h"
 
+// Mixer Surge XT originale: parametri, intervalli e valori iniziali vengono dal modulo.
 struct MixerBridge {
-    using Module = sst::surgext_rack::mixer::Mixer;
-
-    Module module;
+    std::unique_ptr<vcvhost::Module> module = vcvhost::createModule("SurgeXT-Mixer");
 
     static juce::String modulationId(int parameter, int modulator) {
         return "MIX_MOD_" + juce::String(parameter) + "_" + juce::String(modulator + 1);
     }
 
+    // id del plugin per i parametri base del modulo, nell'ordine dell'enum originale
+    static constexpr std::array<const char*, 8> baseIds{{
+        "MIX_ADD_GAIN", "MIX_FMOP_GAIN", "MIX_SINE_GAIN", "MIX_NOISE_GAIN",
+        "MIX_RM_1X2_GAIN", "MIX_RM_2X3_GAIN", "MIX_NOISE_COLOR", "GAIN"
+    }};
+
     static void addParams(std::vector<std::unique_ptr<juce::RangedAudioParameter>>& params) {
-        constexpr std::array<const char*, 6> ids{{
-            "MIX_ADD_GAIN", "MIX_FMOP_GAIN", "MIX_SINE_GAIN", "MIX_NOISE_GAIN",
-            "MIX_RM_1X2_GAIN", "MIX_RM_2X3_GAIN"
-        }};
-        constexpr std::array<const char*, 6> names{{
-            "Input 1 Level", "Input 2 Level", "Input 3 Level", "Noise Level",
-            "RingMod 1x2 Level", "RingMod 2x3 Level"
-        }};
-        for (size_t i = 0; i < ids.size(); ++i) {
-            const float defaultValue = i == 0 ? 1.0f : 0.0f;
-            params.push_back(std::make_unique<juce::AudioParameterFloat>(
-                ids[i], names[i], 0.0f, 1.0f, defaultValue));
-        }
-
-        params.push_back(std::make_unique<juce::AudioParameterFloat>(
-            "MIX_NOISE_COLOR", "Noise Color", -1.0f, 1.0f, 0.0f));
-        params.push_back(std::make_unique<juce::AudioParameterFloat>(
-            "GAIN", "Master Gain", 0.0f, 1.0f, 1.0f));
-
-        for (int channel = 0; channel < 6; ++channel) {
-            const auto suffix = juce::String(channel + 1);
-            params.push_back(std::make_unique<juce::AudioParameterBool>(
-                "MIX_MUTE_" + suffix, "Input " + suffix + " Mute", channel >= 3));
-            params.push_back(std::make_unique<juce::AudioParameterBool>(
-                "MIX_SOLO_" + suffix, "Input " + suffix + " Solo", false));
-        }
-
-        constexpr std::array<const char*, 8> targets{{
-            "Input 1 Level", "Input 2 Level", "Input 3 Level", "Noise Level",
-            "RingMod 1x2 Level", "RingMod 2x3 Level", "Noise Color", "Master Gain"
-        }};
-        for (int parameter = 0; parameter < Module::n_mixer_params; ++parameter) {
-            for (int modulator = 0; modulator < Module::n_mod_inputs; ++modulator) {
-                params.push_back(std::make_unique<juce::AudioParameterFloat>(
-                    modulationId(parameter, modulator),
-                    juce::String("Mod ") + juce::String(modulator + 1) + " to " +
-                        targets[static_cast<size_t>(parameter)],
-                    -1.0f, 1.0f, 0.0f));
+        const auto m = vcvhost::createModule("SurgeXT-Mixer");
+        const auto& ids = vcvhost::surgeIds();
+        for (const auto& c : m->controls()) {
+            juce::String id;
+            if (c.paramId < ids.mixerParams) id = baseIds[(size_t) c.paramId];
+            else if (c.paramId >= ids.mixerOsc1Mute && c.paramId < ids.mixerOsc1Mute + 6)
+                id = "MIX_MUTE_" + juce::String(c.paramId - ids.mixerOsc1Mute + 1);
+            else if (c.paramId >= ids.mixerOsc1Solo && c.paramId < ids.mixerOsc1Solo + 6)
+                id = "MIX_SOLO_" + juce::String(c.paramId - ids.mixerOsc1Solo + 1);
+            else if (c.paramId >= ids.mixerModParam0) {
+                const int k = c.paramId - ids.mixerModParam0;
+                id = modulationId(k / ids.mixerModInputs, k % ids.mixerModInputs);
             }
+            if (id.isEmpty()) continue;
+            const auto name = juce::String(c.name);
+            const bool toggle = c.minValue == 0.0f && c.maxValue == 1.0f && id.startsWith("MIX_") &&
+                                (id.startsWith("MIX_MUTE_") || id.startsWith("MIX_SOLO_"));
+            if (toggle) params.push_back(std::make_unique<juce::AudioParameterBool>(id, name, c.defaultValue > 0.5f));
+            else params.push_back(std::make_unique<juce::AudioParameterFloat>(id, name, c.minValue, c.maxValue, c.defaultValue));
         }
     }
+
+    void prepare(float sampleRate) { module->setSampleRate(sampleRate); }
 
     void syncParameters(juce::AudioProcessorValueTreeState& apvts) {
-        constexpr std::array<const char*, 8> baseIds{{
-            "MIX_ADD_GAIN", "MIX_FMOP_GAIN", "MIX_SINE_GAIN", "MIX_NOISE_GAIN",
-            "MIX_RM_1X2_GAIN", "MIX_RM_2X3_GAIN", "MIX_NOISE_COLOR", "GAIN"
-        }};
-        for (int parameter = 0; parameter < Module::n_mixer_params; ++parameter)
-            module.params[static_cast<std::size_t>(parameter)].setValue(
-                apvts.getRawParameterValue(baseIds[static_cast<size_t>(parameter)])->load());
-
-        for (int channel = 0; channel < 6; ++channel) {
-            const auto suffix = juce::String(channel + 1);
-            module.params[static_cast<std::size_t>(Module::OSC1_MUTE + channel)].setValue(
-                apvts.getRawParameterValue("MIX_MUTE_" + suffix)->load());
-            module.params[static_cast<std::size_t>(Module::OSC1_SOLO + channel)].setValue(
-                apvts.getRawParameterValue("MIX_SOLO_" + suffix)->load());
-        }
-
-        for (int parameter = 0; parameter < Module::n_mixer_params; ++parameter) {
-            for (int modulator = 0; modulator < Module::n_mod_inputs; ++modulator) {
-                const auto paramId = Module::MIXER_MOD_PARAM_0 +
-                                     parameter * Module::n_mod_inputs + modulator;
-                module.params[static_cast<std::size_t>(paramId)].setValue(
-                    apvts.getRawParameterValue(modulationId(parameter, modulator))->load());
+        const auto& ids = vcvhost::surgeIds();
+        if (cache.empty()) {
+            for (const auto& c : module->controls()) {
+                juce::String id;
+                if (c.paramId < ids.mixerParams) id = baseIds[(size_t) c.paramId];
+                else if (c.paramId >= ids.mixerOsc1Mute && c.paramId < ids.mixerOsc1Mute + 6)
+                    id = "MIX_MUTE_" + juce::String(c.paramId - ids.mixerOsc1Mute + 1);
+                else if (c.paramId >= ids.mixerOsc1Solo && c.paramId < ids.mixerOsc1Solo + 6)
+                    id = "MIX_SOLO_" + juce::String(c.paramId - ids.mixerOsc1Solo + 1);
+                else if (c.paramId >= ids.mixerModParam0) {
+                    const int k = c.paramId - ids.mixerModParam0;
+                    id = modulationId(k / ids.mixerModInputs, k % ids.mixerModInputs);
+                }
+                if (id.isNotEmpty()) cache.push_back({ c.paramId, apvts.getRawParameterValue(id) });
             }
         }
+        for (const auto& p : cache)
+            module->setParam(p.first, p.second->load());
     }
 
-    void process(const rack::engine::Module::ProcessArgs& args,
-                 float additator, float fmOp, float sine,
-                 float& outputLeft, float& outputRight) {
-        constexpr std::array<int, 3> leftInputs{{
-            Module::INPUT_OSC1_L, Module::INPUT_OSC2_L, Module::INPUT_OSC3_L
-        }};
-        constexpr std::array<int, 3> rightInputs{{
-            Module::INPUT_OSC1_R, Module::INPUT_OSC2_R, Module::INPUT_OSC3_R
-        }};
-        const std::array<float, 3> sources{{additator, fmOp, sine}};
-        for (size_t i = 0; i < sources.size(); ++i) {
-            module.inputs[static_cast<std::size_t>(leftInputs[i])].setVoltage(sources[i]);
-            module.inputs[static_cast<std::size_t>(rightInputs[i])].setVoltage(sources[i]);
+    // volt VCV in ingresso, volt VCV in uscita
+    void process(float additator, float fmOp, float sine, float& outputLeft, float& outputRight) {
+        const auto& ids = vcvhost::surgeIds();
+        const float sources[3] = { additator, fmOp, sine };
+        for (int i = 0; i < 3; ++i) {
+            module->setInput(ids.mixerInL[i], sources[i], true);
+            module->setInput(ids.mixerInR[i], sources[i], true);
         }
-
-        module.process(args);
-        outputLeft = module.outputs[static_cast<std::size_t>(Module::OUTPUT_L)].getVoltage();
-        outputRight = module.outputs[static_cast<std::size_t>(Module::OUTPUT_R)].getVoltage();
+        module->process();
+        outputLeft = module->output(ids.mixerOutL);
+        outputRight = module->output(ids.mixerOutR);
     }
+
+private:
+    std::vector<std::pair<int, std::atomic<float>*>> cache;
 };

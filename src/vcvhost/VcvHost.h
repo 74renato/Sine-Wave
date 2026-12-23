@@ -36,6 +36,7 @@ public:
     virtual float light(int id) const = 0;
     virtual std::vector<std::string> inputNames() const = 0;
     virtual std::vector<std::string> outputNames() const = 0;
+    virtual void setDisplayChannel(int) {}   // canale poli mostrato dal display del filtro
     virtual void setSampleRate(float sampleRate) = 0;
     virtual void setParam(int id, float value) = 0;
     virtual void setInput(int id, float volts, bool connected) = 0;
@@ -46,6 +47,17 @@ public:
     virtual void loadData(const std::string&) = 0;
 };
 
-// slug: "Bogaudio-Sine". I moduli futuri si registrano in VcvHost.cpp.
+// Indici dei moduli Surge XT originali (Mixer, Filter), letti dalle enum originali.
+struct SurgeIds {
+    int mixerParams, mixerModInputs, mixerOsc1Mute, mixerOsc1Solo, mixerModParam0;
+    int mixerInL[3], mixerInR[3], mixerOutL, mixerOutR;
+    int vcfParams, vcfModInputs, vcfModParam0, vcfType, vcfSubtype;
+    int vcfInL, vcfInR, vcfOutL, vcfOutR;
+};
+const SurgeIds& surgeIds();
+std::string vcfSubtypeLabel(int model, int subtype);
+std::unique_ptr<Module> createSurgeModule(const std::string& slug);
+
+// slug: "Bogaudio-Sine", "SurgeXT-Mixer", "SurgeXT-VCF".. I moduli futuri si registrano in VcvHost.cpp.
 std::unique_ptr<Module> createModule(const std::string& slug);
 }

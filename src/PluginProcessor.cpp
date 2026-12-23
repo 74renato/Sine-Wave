@@ -6,11 +6,7 @@ SineWaveAudioProcessor::SineWaveAudioProcessor()
     : AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),
       apvts(*this, nullptr, "Parameters", createParameterLayout()) {}
 
-SineWaveAudioProcessor::~SineWaveAudioProcessor()
-{
-    mixer.module.onRemove();
-    vcf.module.onRemove();
-}
+SineWaveAudioProcessor::~SineWaveAudioProcessor() = default;
 
 juce::AudioProcessorValueTreeState::ParameterLayout SineWaveAudioProcessor::createParameterLayout() {
     std::vector<std::unique_ptr<juce::RangedAudioParameter>> params;
@@ -22,10 +18,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout SineWaveAudioProcessor::crea
 }
 
 void SineWaveAudioProcessor::prepareToPlay(double sampleRate, int) {
-    VcvEngineContext::setSampleRate((float)sampleRate);
     modules.setSampleRate((float)sampleRate);
-    mixer.module.onSampleRateChange();
-    vcf.prepare();
+    mixer.prepare((float)sampleRate);
+    vcf.prepare((float)sampleRate);
 }
 
 void SineWaveAudioProcessor::releaseResources() {}
@@ -50,28 +45,22 @@ void SineWaveAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce
     vcf.sync(apvts);
     modules.sync(apvts, currentPitchVoltage, gateOpen);
 
-    Module::ProcessArgs args;
-    args.sampleRate = (float)getSampleRate();
-    args.sampleTime = 1.0f / args.sampleRate;
-
     auto* leftChannel = buffer.getWritePointer(0);
     auto* rightChannel = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1) : nullptr;
 
     // 3. Processa campione per campione chiamando il motore DSP di Additator
     for (int i = 0; i < buffer.getNumSamples(); ++i) {
-        args.frame = sampleFrame++;
-
         // volt VCV: canali 1-3 al mixer, moduli aggiunti sommati alla sua uscita
         const auto v = modules.process();
 
         float mixedLeft = 0.0f;
         float mixedRight = 0.0f;
-        mixer.process(args, v.channel[0], v.channel[1], v.channel[2], mixedLeft, mixedRight);
+        mixer.process(v.channel[0], v.channel[1], v.channel[2], mixedLeft, mixedRight);
         mixedLeft += v.extra;
         mixedRight += v.extra;
         float filteredLeft = 0.0f;
         float filteredRight = 0.0f;
-        vcf.processSample(args, mixedLeft, mixedRight, filteredLeft, filteredRight);
+        vcf.processSample(mixedLeft, mixedRight, filteredLeft, filteredRight);
         leftChannel[i] = filteredLeft;
         if (rightChannel)
             rightChannel[i] = filteredRight;

@@ -11,11 +11,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Il codice originale di Surge XT richiede clang (non compila con il compilatore di Visual Studio)
+      - name: Visual Studio environment
+        uses: ilammy/msvc-dev-cmd@v1
+
       - name: Configure CMake
-        run: cmake -B build
+        run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl
 
       - name: Build VST3
-        run: cmake --build build --config Release --target SineWave_VST3
+        run: cmake --build build --target SineWave_VST3
 
       - name: Upload VST3 Artifact
         uses: actions/upload-artifact@v4

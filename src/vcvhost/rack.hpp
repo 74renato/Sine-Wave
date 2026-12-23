@@ -4,6 +4,8 @@
 #include <jansson.h>
 #include <algorithm>
 #include <cassert>
+#include <filesystem>
+#include <cstdarg>
 #include <cctype>
 #include <cmath>
 #include <cstdint>
@@ -39,6 +41,7 @@ template <typename... A> void nvgStrokeWidth(A...) {}
 #define RACK_GRID_WIDTH 15.f
 #define RACK_GRID_HEIGHT 380.f
 
+#include <simd/Vector.hpp>
 namespace rack {
 namespace math {
 inline float clamp(float x, float a = 0.f, float b = 1.f) { return std::max(a, std::min(x, b)); }
@@ -77,14 +80,44 @@ struct ParamQuantity {
     virtual float getDisplayValue() { return getValue() * displayMultiplier + displayOffset; }
     virtual void setDisplayValue(float v) { setValue((v - displayOffset) / displayMultiplier); }
     virtual std::string getLabel() { return name; }
+    virtual std::string getUnit() { return unit; }
+    virtual std::string getString() { return getLabel() + ": " + getDisplayValueString() + getUnit(); }
+    virtual std::string getDisplayValueString() { return std::to_string(getDisplayValue()); }
+    virtual void setDisplayValueString(std::string s) { setDisplayValue((float) std::atof(s.c_str())); }
+    virtual void randomize() {}
+    virtual void reset() { setValue(defaultValue); }
+    virtual float getDefaultValue() { return defaultValue; }
+    virtual float getSmoothValue() { return getValue(); }
+    virtual bool isBounded() { return true; }
+    virtual float getImmediateValue() { return getValue(); }
+};
+struct SwitchQuantity : ParamQuantity {
+    std::vector<std::string> labels;
+    std::string getDisplayValueString() override {
+        int i = (int) std::lround(getValue() - minValue);
+        return i >= 0 && i < (int) labels.size() ? labels[i] : "";
+    }
 };
 struct Port {
-    float voltages[PORT_MAX_CHANNELS] = {};
+    alignas(16) float voltages[PORT_MAX_CHANNELS] = {};
     int channels = 0;
     float getVoltage(int c = 0) const { return voltages[c]; }
     float getPolyVoltage(int c) const { return channels == 1 ? voltages[0] : voltages[c]; }
     void setVoltage(float v, int c = 0) { voltages[c] = v; }
+    float* getVoltages(int firstChannel = 0) { return &voltages[firstChannel]; }
+    const float* getVoltages(int firstChannel = 0) const { return &voltages[firstChannel]; }
+    void setVoltages(const float* v, int firstChannel = 0) { for (int i = 0; i < 4; ++i) voltages[firstChannel + i] = v[i]; }
+    template <typename T> T getVoltageSimd(int firstChannel) const { return T::load(&voltages[firstChannel]); }
+    template <typename T> T getPolyVoltageSimd(int firstChannel) const {
+        return channels == 1 ? T(voltages[0]) : T::load(&voltages[firstChannel]);
+    }
+    template <typename T> void setVoltageSimd(T v, int firstChannel) { v.store(&voltages[firstChannel]); }
+    float getNormalVoltage(float normal, int c = 0) const { return isConnected() ? getPolyVoltage(c) : normal; }
+    float getNormalPolyVoltage(float normal, int c) const { return isConnected() ? getPolyVoltage(c) : normal; }
+    void clearVoltages() { for (auto& v : voltages) v = 0.f; }
     int getChannels() const { return channels; }
+    bool isMonophonic() const { return channels == 1; }
+    bool isPolyphonic() const { return channels > 1; }
     void setChannels(int c) { if (channels > 0) channels = std::max(c, 1); }
     bool isConnected() const { return channels > 0; }
 };
@@ -98,7 +131,7 @@ struct Module {
     std::vector<Input> inputs;
     std::vector<Output> outputs;
     std::vector<Light> lights;
-    std::vector<std::unique_ptr<ParamQuantity>> paramQuantities;
+    std::vector<ParamQuantity*> paramQuantities;
 
     void config(int p, int i, int o, int l = 0) {
         params.resize(p); inputs.resize(i); outputs.resize(o); lights.resize(l); paramQuantities.resize(p);
@@ -111,13 +144,19 @@ struct Module {
         q->name = name; q->unit = unit; q->minValue = mn; q->maxValue = mx; q->defaultValue = def;
         q->displayBase = base; q->displayMultiplier = mult; q->displayOffset = offset;
         params[id].value = def;
-        paramQuantities[id].reset(q);
+        delete paramQuantities[id];
+        paramQuantities[id] = q;
         return q;
     }
     void configButton(int id, std::string name = "") { configParam(id, 0.f, 1.f, 0.f, name); }
-    void configSwitch(int id, float mn, float mx, float def, std::string name = "", std::vector<std::string> = {}) {
-        configParam(id, mn, mx, def, name);
+    template <class Q = SwitchQuantity>
+    Q* configSwitch(int id, float mn, float mx, float def, std::string name = "", std::vector<std::string> labels = {}) {
+        auto* q = configParam<Q>(id, mn, mx, def, name);
+        q->labels = labels;
+        q->snapEnabled = true;
+        return q;
     }
+    void configBypass(int, int) {}
     std::vector<std::string> inputNames;
     void configInput(int id, std::string name = "") {
         if ((int) inputNames.size() <= id) inputNames.resize(id + 1);
@@ -130,7 +169,7 @@ struct Module {
     }
     void configLight(int, std::string = "") {}
     bool isBypassed() { return false; }
-    virtual ~Module() = default;
+    virtual ~Module() { for (auto* q : paramQuantities) delete q; }
     virtual void process(const ProcessArgs&) {}
     virtual void onReset() {}
     virtual void onRemove() {}
@@ -143,6 +182,7 @@ struct Engine { float sampleRate = 44100.f; float getSampleRate() const { return
 using engine::Module;
 using engine::ParamQuantity;
 using engine::Light;
+using engine::SwitchQuantity;
 using engine::Input;
 using engine::Output;
 using engine::Param;
@@ -170,8 +210,14 @@ struct App { Scene sceneInstance; Scene* scene = &sceneInstance;
 inline App* hostApp() { static App app; return &app; }
 
 struct Plugin {};
+inline App* appGet() { return hostApp(); }
+namespace logger {}
+
 namespace asset {
 inline std::string plugin(Plugin*, const std::string& p) { return p; }
+inline std::string user(const std::string& p) {
+    return (std::filesystem::temp_directory_path() / "SineWave" / p).string();
+}
 inline std::string system(const std::string& p) { return p; }
 }
 
@@ -217,7 +263,7 @@ struct ParamWidget : OpaqueWidget {
     engine::Module* module = nullptr;
     int paramId = 0;
     engine::ParamQuantity* getParamQuantity() {
-        return module ? module->paramQuantities[paramId].get() : nullptr;
+        return module ? module->paramQuantities[paramId] : nullptr;
     }
 };
 struct Knob : ParamWidget {};
@@ -313,4 +359,8 @@ struct SchmittTrigger {
 };
 }
 }
+#define INFO(...) ((void) 0)
+#define WARN(...) ((void) 0)
+#define DEBUG(...) ((void) 0)
+#define FATAL(...) ((void) 0)
 #define APP (::rack::hostApp())

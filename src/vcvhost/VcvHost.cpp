@@ -116,6 +116,7 @@ private:
 }
 
 std::unique_ptr<Module> createModule(const std::string& slug) {
+    if (slug.rfind("SurgeXT-", 0) == 0) return createSurgeModule(slug);
 #include "RegistryEntries.inc"
     return nullptr;
 }

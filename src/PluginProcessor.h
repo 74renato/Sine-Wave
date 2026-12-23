@@ -42,7 +42,6 @@ private:
     VcfBridge vcf;
     float currentPitchVoltage = 0.0f;
     bool gateOpen = false;
-    int64_t sampleFrame = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SineWaveAudioProcessor)
 };
