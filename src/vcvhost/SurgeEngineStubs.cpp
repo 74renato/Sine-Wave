@@ -6,7 +6,7 @@ int alias_waves_count() { return 1; }
 int ensemble_stage_count() { return 1; }
 std::string ensemble_stage_name(int) { return ""; }
 #include <string>
-struct SurgeStorage; struct OscillatorStorage; struct FxStorage; union pdata; class Oscillator; class Effect;
+class SurgeStorage; struct OscillatorStorage; struct FxStorage; union pdata; class Oscillator; class Effect;
 // Non servono a Mixer e Filter: oscillatori ed effetti non vengono mai creati
 Oscillator* spawn_osc(int, SurgeStorage*, OscillatorStorage*, pdata*, unsigned char*) { return nullptr; }
 Effect* spawn_effect(int, SurgeStorage*, FxStorage*, pdata*) { return nullptr; }
